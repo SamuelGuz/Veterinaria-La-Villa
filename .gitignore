@@ -9,6 +9,14 @@ build/
 .env
 .env.local
 .env.*.local
+.env.production
+
+# Secretos y backups locales (NUNCA subir)
+*.key
+*.pem
+ssh_err.txt
+veterinaria_backup_*.sql
+.claude/
 
 # IDE
 .idea/

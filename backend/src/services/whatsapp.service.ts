@@ -616,7 +616,7 @@ async function processWithGemini(userMessage: string, telefono: string): Promise
   const history = getHistory(telefono);
   const newUserContent: GeminiContent = { role: 'user', parts: [{ text: userMessage }] };
   let contents: GeminiContent[] = [...history, newUserContent];
-  let lastModelParts: Array<{ functionCall: { name: string; args: Record<string, unknown> } }> = [];
+  let lastModelParts: GeminiContent['parts'] = [];
 
   for (let round = 0; round < MAX_GEMINI_TOOL_ROUNDS; round++) {
     const result = await callGemini(contents) || (isGroqConfigured() ? await callGroq(contents) : null);
@@ -635,7 +635,9 @@ async function processWithGemini(userMessage: string, telefono: string): Promise
     const { name, args } = result;
     console.log(`[WhatsApp] Gemini tool call: ${name}`, args);
     const toolResult = await executeGeminiTool(name, args, telefono);
-    lastModelParts = [{ functionCall: { name, args } }];
+    // Reusar las parts originales de Gemini (con thoughtSignature) si vinieron;
+    // si el tool call vino de Groq, reconstruir como antes.
+    lastModelParts = result.modelParts ?? [{ functionCall: { name, args } }];
     contents = appendFunctionRound(contents, lastModelParts, name, toolResult);
   }
 

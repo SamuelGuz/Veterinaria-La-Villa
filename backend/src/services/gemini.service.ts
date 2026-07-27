@@ -46,7 +46,7 @@ export interface GeminiContent {
 
 export type GeminiResult =
   | { type: 'text'; text: string }
-  | { type: 'function_call'; name: string; args: Record<string, unknown> };
+  | { type: 'function_call'; name: string; args: Record<string, unknown>; modelParts?: GeminiContent['parts'] };
 
 // System prompt compartido con Groq (ver config/botPrompt.ts)
 const SYSTEM_PROMPT = BOT_SYSTEM_PROMPT;
@@ -225,7 +225,9 @@ export async function callGemini(contents: GeminiContent[]): Promise<GeminiResul
       }
 
       if (functionCall) {
-        return { type: 'function_call', name: functionCall.name, args: functionCall.args };
+        // Devolvemos las parts originales (incluyen thoughtSignature, que Gemini 3.x
+        // exige de vuelta en la siguiente ronda de function calling).
+        return { type: 'function_call', name: functionCall.name, args: functionCall.args, modelParts: parts };
       }
       if (text.trim()) {
         return { type: 'text', text: text.trim() };
@@ -264,7 +266,7 @@ export function buildInitialContents(userMessage: string): GeminiContent[] {
  */
 export function appendFunctionRound(
   contents: GeminiContent[],
-  modelParts: Array<{ functionCall: { name: string; args: Record<string, unknown> } }>,
+  modelParts: GeminiContent['parts'],
   toolName: string,
   toolResult: string | Record<string, unknown>
 ): GeminiContent[] {
