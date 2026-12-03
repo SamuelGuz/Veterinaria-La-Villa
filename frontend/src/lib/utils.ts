@@ -5,12 +5,16 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-// Formatear moneda
+// Formatear moneda: pesos colombianos, sin centavos salvo que los haya
 export function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat('es-MX', {
+  const valor = Number(amount) || 0;
+  const conCentavos = Math.round(valor * 100) % 100 !== 0;
+  return new Intl.NumberFormat('es-CO', {
     style: 'currency',
-    currency: 'MXN',
-  }).format(amount);
+    currency: 'COP',
+    minimumFractionDigits: conCentavos ? 2 : 0,
+    maximumFractionDigits: conCentavos ? 2 : 0,
+  }).format(valor);
 }
 
 // Formatear fecha
@@ -22,7 +26,7 @@ export function formatDate(date: string | Date, includeTime: boolean = false): s
     if (isNaN(dateObj.getTime())) return '-';
     
     if (includeTime) {
-      return new Intl.DateTimeFormat('es-MX', {
+      return new Intl.DateTimeFormat('es-CO', {
         year: 'numeric',
         month: '2-digit',
         day: '2-digit',
@@ -31,7 +35,7 @@ export function formatDate(date: string | Date, includeTime: boolean = false): s
       }).format(dateObj);
     }
     
-    return new Intl.DateTimeFormat('es-MX', {
+    return new Intl.DateTimeFormat('es-CO', {
       year: 'numeric',
       month: 'long',
       day: 'numeric',
@@ -43,7 +47,7 @@ export function formatDate(date: string | Date, includeTime: boolean = false): s
 
 // Formatear fecha corta
 export function formatDateShort(date: string | Date): string {
-  return new Intl.DateTimeFormat('es-MX', {
+  return new Intl.DateTimeFormat('es-CO', {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -52,7 +56,7 @@ export function formatDateShort(date: string | Date): string {
 
 // Formatear número
 export function formatNumber(num: number): string {
-  return new Intl.NumberFormat('es-MX').format(num);
+  return new Intl.NumberFormat('es-CO').format(num);
 }
 
 // Capitalizar primera letra

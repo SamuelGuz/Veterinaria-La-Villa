@@ -1,5 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { authApi } from '@/lib/api';
+import { PrimerAdministrador } from '@/components/auth/PrimerAdministrador';
+import LogoImg from '../../utils/Logo.png';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -21,6 +24,15 @@ export default function Login() {
   const navigate = useNavigate();
   const { login, isLoading, error, clearError } = useAuthStore();
   const [showPassword, setShowPassword] = useState(false);
+  const [necesitaConfiguracion, setNecesitaConfiguracion] = useState(false);
+
+  // Primer arranque (base nueva): crear el administrador en lugar de iniciar sesión
+  useEffect(() => {
+    authApi
+      .setupStatus()
+      .then((r) => setNecesitaConfiguracion(Boolean(r.data.data?.necesitaConfiguracion)))
+      .catch(() => setNecesitaConfiguracion(false));
+  }, []);
 
   const {
     register,
@@ -34,21 +46,25 @@ export default function Login() {
     clearError();
     const success = await login(data.email, data.password);
     if (success) {
-      navigate('/dashboard');
+      navigate('/caja');
     }
   };
 
+  if (necesitaConfiguracion) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-canvas p-4">
+        <PrimerAdministrador onListo={() => navigate('/caja')} />
+      </div>
+    );
+  }
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-green-50 to-green-100 p-3 sm:p-4">
-      <Card className="w-full max-w-[95vw] sm:max-w-md shadow-xl">
+    <div className="flex min-h-screen items-center justify-center bg-canvas p-4">
+      <Card className="w-full max-w-sm">
         <CardHeader className="space-y-1 text-center p-4 sm:p-6">
-          <div className="mx-auto mb-2 sm:mb-4 flex h-12 w-12 sm:h-16 sm:w-16 items-center justify-center rounded-full bg-primary">
-            <span className="text-xl sm:text-3xl font-bold text-white">V</span>
-          </div>
-          <CardTitle className="text-xl sm:text-2xl font-bold">Veterinaria La Villa</CardTitle>
-          <CardDescription className="text-xs sm:text-sm">
-            Sistema de Gestión de Inventario
-          </CardDescription>
+          <img src={LogoImg} alt="" className="mx-auto mb-2 h-20 w-20 object-contain" />
+          <CardTitle className="text-xl font-semibold">Veterinaria La Villa</CardTitle>
+          <CardDescription>Inicia sesión para abrir la caja</CardDescription>
         </CardHeader>
         <form onSubmit={handleSubmit(onSubmit)}>
           <CardContent className="space-y-3 sm:space-y-4 px-4 sm:px-6">
@@ -109,7 +125,7 @@ export default function Login() {
               ) : (
                 <>
                   <LogIn className="mr-2 h-4 w-4" />
-                  Iniciar Sesión
+                  Entrar
                 </>
               )}
             </Button>

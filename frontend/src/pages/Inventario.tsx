@@ -111,7 +111,7 @@ export default function Inventario() {
 
   const columns = useMemo<ColumnDef<Producto>[]>(() => [
     {
-      accessorKey: 'codigo',
+      accessorKey: 'codigoBarras',
       header: ({ column }) => (
         <Button
           variant="ghost"
@@ -121,7 +121,7 @@ export default function Inventario() {
           <ArrowUpDown className="ml-2 h-4 w-4" />
         </Button>
       ),
-      cell: ({ row }) => <span className="font-mono">{row.getValue('codigo')}</span>,
+      cell: ({ row }) => <span className="font-mono">{row.getValue('codigoBarras') || '-'}</span>,
     },
     {
       accessorKey: 'nombre',

@@ -4,24 +4,28 @@
 
 @layer base {
   :root {
+    /* Fondo general cálido (hueso); tarjetas y campos en blanco */
+    --canvas: 90 12% 96%;
     --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+    --foreground: 150 12% 11%;
     --card: 0 0% 100%;
     --card-foreground: 222.2 84% 4.9%;
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 84% 4.9%;
     --primary: 152 76% 40%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 152 76% 95%;
-    --accent-foreground: 152 76% 30%;
+    /* Verde profundo para texto y estados activos (mejor contraste que el verde de marca) */
+    --primary-strong: 153 72% 24%;
+    --secondary: 90 10% 93%;
+    --secondary-foreground: 150 12% 15%;
+    --muted: 90 10% 94%;
+    --muted-foreground: 150 6% 38%;
+    --accent: 150 45% 94%;
+    --accent-foreground: 153 72% 24%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 210 40% 98%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
+    --border: 90 9% 86%;
+    --input: 90 9% 80%;
     --ring: 152 76% 40%;
     --radius: 0.5rem;
   }
@@ -54,7 +58,7 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-canvas text-foreground font-sans antialiased;
     font-feature-settings: "rlig" 1, "calt" 1;
   }
 }

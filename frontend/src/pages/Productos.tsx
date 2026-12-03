@@ -8,19 +8,17 @@ import {
   getPaginationRowModel,
   getSortedRowModel,
   getFilteredRowModel,
-  flexRender,
   ColumnDef,
   SortingState,
   ColumnFiltersState,
 } from '@tanstack/react-table';
-import { productosApi, categoriasApi } from '@/lib/api';
+import { productosApi, categoriasApi, mensajeError } from '@/lib/api';
+import { formatoCantidad, unidadCorta } from '@/components/pos/cart';
 import { Producto, Categoria } from '@/lib/api';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -37,14 +35,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -53,24 +43,22 @@ import {
 } from '@/components/ui/dropdown-menu';
 import {
   Plus,
-  Search,
   MoreHorizontal,
   Pencil,
   Trash2,
   Loader2,
-  Package,
   ArrowUpDown,
-  ChevronLeft,
-  ChevronRight,
-  AlertTriangle,
-  TrendingUp,
-  TrendingDown,
-  DollarSign,
+  ScanBarcode,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
+import { PageHeader, FranjaCifras } from '@/components/layout/PageHeader';
+import { TablaDatos, Buscador, Derecha } from '@/components/layout/TablaDatos';
+
 
 const productoSchema = z.object({
   nombre: z.string().min(1, 'El nombre es requerido'),
+  codigoBarras: z.string().max(64, 'Máximo 64 caracteres').optional(),
+  ventaGranel: z.boolean(),
   descripcion: z.string().optional(),
   categoriaId: z.string().min(1, 'La categoría es requerida'),
   precioCompra: z.number().min(0, 'El precio debe ser mayor o igual a 0'),
@@ -106,6 +94,8 @@ export default function Productos() {
     resolver: zodResolver(productoSchema),
     defaultValues: {
       activo: true,
+      ventaGranel: false,
+      codigoBarras: '',
       stockMinimo: 10,
       precioCompra: 0,
       precioVenta: 0,
@@ -139,6 +129,8 @@ export default function Productos() {
     setEditingProducto(null);
     reset({
       nombre: '',
+      codigoBarras: '',
+      ventaGranel: false,
       descripcion: '',
       categoriaId: '',
       precioCompra: 0,
@@ -154,6 +146,8 @@ export default function Productos() {
     setEditingProducto(producto);
     reset({
       nombre: producto.nombre,
+      codigoBarras: producto.codigoBarras ?? '',
+      ventaGranel: Boolean(producto.ventaGranel),
       descripcion: producto.descripcion || '',
       categoriaId: String(producto.categoriaId),
       precioCompra: Number(producto.precioCompra),
@@ -175,8 +169,11 @@ export default function Productos() {
       // Preparar datos para el backend (solo campos que acepta)
       const payload = {
         nombre: data.nombre,
+        // Vacío = sin código de barras
+        codigoBarras: data.codigoBarras?.trim() ?? '',
+        ventaGranel: data.ventaGranel,
         descripcion: data.descripcion || null,
-        categoriaId: String(parseInt(data.categoriaId)),
+        categoriaId: parseInt(data.categoriaId),
         stockMinimo: data.stockMinimo,
         unidadMedida: data.unidadMedida || 'unidades',
         precioCompra: data.precioCompra,
@@ -185,13 +182,13 @@ export default function Productos() {
       };
       
       if (editingProducto) {
-        await productosApi.update(parseInt(editingProducto.id as any), payload);
+        await productosApi.update(parseInt(editingProducto.id as any), payload as unknown as Partial<Producto>);
         toast({
           title: 'Éxito',
           description: 'Producto actualizado correctamente',
         });
       } else {
-        await productosApi.create(payload);
+        await productosApi.create(payload as unknown as Partial<Producto>);
         toast({
           title: 'Éxito',
           description: 'Producto creado correctamente',
@@ -202,7 +199,7 @@ export default function Productos() {
     } catch (error: any) {
       toast({
         title: 'Error',
-        description: error.response?.data?.error || 'Error al guardar el producto',
+        description: mensajeError(error, 'Error al guardar el producto'),
         variant: 'destructive',
       });
     }
@@ -222,7 +219,7 @@ export default function Productos() {
     } catch (error: any) {
       toast({
         title: 'Error',
-        description: error.response?.data?.error || 'Error al eliminar el producto',
+        description: mensajeError(error, 'Error al eliminar el producto'),
         variant: 'destructive',
       });
     }
@@ -230,58 +227,52 @@ export default function Productos() {
 
   const columns = useMemo<ColumnDef<Producto>[]>(() => [
     {
-      accessorKey: 'id',
-      header: ({ column }) => (
-        <Button
-          variant="ghost"
-          onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
-        >
-          ID
-          <ArrowUpDown className="ml-2 h-4 w-4" />
-        </Button>
-      ),
-      cell: ({ row }) => <span className="font-mono">#{row.getValue('id')}</span>,
-    },
-    {
       accessorKey: 'nombre',
       header: ({ column }) => (
-        <Button
-          variant="ghost"
-          onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
-        >
-          Nombre
-          <ArrowUpDown className="ml-2 h-4 w-4" />
-        </Button>
+        <button type="button" className="-ml-1 inline-flex items-center gap-1 rounded px-1 uppercase hover:text-foreground" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}>Nombre<ArrowUpDown className="h-3 w-3" /></button>
       ),
+    },
+    {
+      accessorKey: 'codigoBarras',
+      header: 'Código',
+      cell: ({ row }) =>
+        row.original.codigoBarras ? (
+          <span className="font-mono text-sm">{row.original.codigoBarras}</span>
+        ) : (
+          <span className="text-sm text-muted-foreground">Sin código</span>
+        ),
     },
     {
       accessorKey: 'categoria',
       header: 'Categoría',
       cell: ({ row }) => (
-        <Badge variant="outline">{row.original.categoria?.nombre}</Badge>
+        <span className="text-muted-foreground">{row.original.categoria?.nombre}</span>
       ),
     },
     {
       accessorKey: 'precioCompra',
-      header: 'P. Compra',
-      cell: ({ row }) => formatCurrency(Number(row.getValue('precioCompra'))),
+      header: () => <Derecha>Costo</Derecha>,
+      cell: ({ row }) => <Derecha>{formatCurrency(Number(row.getValue('precioCompra')))}</Derecha>,
     },
     {
       accessorKey: 'precioVenta',
-      header: 'P. Venta',
-      cell: ({ row }) => formatCurrency(Number(row.getValue('precioVenta'))),
+      header: () => <Derecha>Precio</Derecha>,
+      cell: ({ row }) => <Derecha><span className="font-medium">{formatCurrency(Number(row.getValue('precioVenta')))}</span></Derecha>,
     },
     {
       accessorKey: 'stockActual',
-      header: 'Inventario',
+      header: () => <Derecha>Existencia</Derecha>,
       cell: ({ row }) => {
         const cantidad = row.original.stockActual ?? row.original.inventarioActual?.cantidadActual ?? 0;
         const stockMinimo = row.original.stockMinimo;
         const isLow = cantidad <= stockMinimo;
         return (
-          <Badge variant={isLow ? 'destructive' : 'secondary'}>
-            {cantidad}
-          </Badge>
+          <Derecha>
+            <span className={isLow ? 'font-semibold text-red-700' : ''}>
+              {formatoCantidad(Number(cantidad), Boolean(row.original.ventaGranel))}
+              {row.original.ventaGranel ? ` ${unidadCorta(row.original.unidadMedida)}` : ''}
+            </span>
+          </Derecha>
         );
       },
     },
@@ -302,9 +293,10 @@ export default function Productos() {
       accessorKey: 'activo',
       header: 'Estado',
       cell: ({ row }) => (
-        <Badge variant={row.getValue('activo') ? 'default' : 'secondary'}>
+        <span className="inline-flex items-center gap-1.5 text-sm">
+          <span className={row.getValue('activo') ? 'h-1.5 w-1.5 rounded-full bg-primary' : 'h-1.5 w-1.5 rounded-full bg-muted-foreground/50'} />
           {row.getValue('activo') ? 'Activo' : 'Inactivo'}
-        </Badge>
+        </span>
       ),
     },
     {
@@ -374,166 +366,34 @@ export default function Productos() {
   };
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight">Productos</h1>
-          <p className="text-sm text-muted-foreground">
-            Gestiona el catálogo de productos
-          </p>
-        </div>
-        <Button onClick={openCreateModal} className="w-full sm:w-auto">
-          <Plus className="mr-2 h-4 w-4" />
-          Nuevo Producto
-        </Button>
-      </div>
+    <div>
+      <PageHeader
+        titulo="Productos"
+        descripcion="Catálogo, precios, códigos de barras y existencias"
+        acciones={
+          <Button onClick={openCreateModal}>
+            <Plus className="mr-2 h-4 w-4" />
+            Nuevo producto
+          </Button>
+        }
+      />
 
-      {/* Stats Cards */}
-      <div className="grid gap-3 sm:gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1 sm:pb-2 p-3 sm:p-6 sm:pb-2">
-            <CardTitle className="text-xs sm:text-sm font-medium">Total</CardTitle>
-            <Package className="h-3 w-3 sm:h-4 sm:w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent className="p-3 sm:p-6 pt-0">
-            <div className="text-lg sm:text-2xl font-bold">{stats.total}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1 sm:pb-2 p-3 sm:p-6 sm:pb-2">
-            <CardTitle className="text-xs sm:text-sm font-medium">Inventario Bajo</CardTitle>
-            <AlertTriangle className="h-3 w-3 sm:h-4 sm:w-4 text-red-500" />
-          </CardHeader>
-          <CardContent className="p-3 sm:p-6 pt-0">
-            <div className="text-lg sm:text-2xl font-bold text-red-600">{stats.stockBajo}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1 sm:pb-2 p-3 sm:p-6 sm:pb-2">
-            <CardTitle className="text-xs sm:text-sm font-medium">Normal</CardTitle>
-            <TrendingUp className="h-3 w-3 sm:h-4 sm:w-4 text-yellow-500" />
-          </CardHeader>
-          <CardContent className="p-3 sm:p-6 pt-0">
-            <div className="text-lg sm:text-2xl font-bold text-yellow-600">{stats.stockNormal}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1 sm:pb-2 p-3 sm:p-6 sm:pb-2">
-            <CardTitle className="text-xs sm:text-sm font-medium">Inventario Alto</CardTitle>
-            <TrendingDown className="h-3 w-3 sm:h-4 sm:w-4 text-green-500" />
-          </CardHeader>
-          <CardContent className="p-3 sm:p-6 pt-0">
-            <div className="text-lg sm:text-2xl font-bold text-green-600">{stats.stockAlto}</div>
-          </CardContent>
-        </Card>
-        <Card className="col-span-2 sm:col-span-1">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1 sm:pb-2 p-3 sm:p-6 sm:pb-2">
-            <CardTitle className="text-xs sm:text-sm font-medium">Valor Total</CardTitle>
-            <DollarSign className="h-3 w-3 sm:h-4 sm:w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent className="p-3 sm:p-6 pt-0">
-            <div className="text-lg sm:text-2xl font-bold">{formatCurrency(stats.valorTotal)}</div>
-          </CardContent>
-        </Card>
-      </div>
+      <FranjaCifras
+        cifras={[
+          { etiqueta: 'Productos', valor: stats.total },
+          { etiqueta: 'Stock bajo', valor: stats.stockBajo, detalle: 'en el mínimo o por debajo', tono: stats.stockBajo > 0 ? 'peligro' : 'normal' },
+          { etiqueta: 'Sin código de barras', valor: productos.filter((p) => !p.codigoBarras).length, detalle: 'asígnalo escaneando', tono: productos.some((p) => !p.codigoBarras) ? 'alerta' : 'normal' },
+          { etiqueta: 'Valor del inventario', valor: formatCurrency(stats.valorTotal), detalle: 'a precio de compra' },
+        ]}
+      />
 
-      {/* Table Card */}
-      <Card>
-        <CardHeader className="p-3 sm:p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
-              <Package className="h-4 w-4 sm:h-5 sm:w-5" />
-              Lista de Productos
-            </CardTitle>
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder="Buscar productos..."
-                value={globalFilter ?? ''}
-                onChange={(e) => setGlobalFilter(e.target.value)}
-                className="pl-9 text-sm"
-              />
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="p-2 sm:p-6 pt-0">
-          <div className="rounded-md border overflow-x-auto">
-            <Table>
-              <TableHeader>
-                {table.getHeaderGroups().map((headerGroup) => (
-                  <TableRow key={headerGroup.id}>
-                    {headerGroup.headers.map((header) => (
-                      <TableHead key={header.id} className="whitespace-nowrap text-xs sm:text-sm">
-                        {header.isPlaceholder
-                          ? null
-                          : flexRender(
-                              header.column.columnDef.header,
-                              header.getContext()
-                            )}
-                      </TableHead>
-                    ))}
-                  </TableRow>
-                ))}
-              </TableHeader>
-              <TableBody>
-                {table.getRowModel().rows?.length ? (
-                  table.getRowModel().rows.map((row) => (
-                    <TableRow key={row.id}>
-                      {row.getVisibleCells().map((cell) => (
-                        <TableCell key={cell.id} className="text-xs sm:text-sm py-2 sm:py-4">
-                          {flexRender(
-                            cell.column.columnDef.cell,
-                            cell.getContext()
-                          )}
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  ))
-                ) : (
-                  <TableRow>
-                    <TableCell
-                      colSpan={columns.length}
-                      className="h-24 text-center"
-                    >
-                      No se encontraron productos.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
-          {/* Pagination */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-2 px-2 py-3 sm:py-4">
-            <p className="text-xs sm:text-sm text-muted-foreground">
-              {table.getRowModel().rows.length} de {productos.length}
-            </p>
-            <div className="flex items-center space-x-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => table.previousPage()}
-                disabled={!table.getCanPreviousPage()}
-                className="h-8 w-8 p-0"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-              <span className="text-xs sm:text-sm">
-                {table.getState().pagination.pageIndex + 1}/{table.getPageCount()}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => table.nextPage()}
-                disabled={!table.getCanNextPage()}
-                className="h-8 w-8 p-0"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      <TablaDatos
+        table={table}
+        total={productos.length}
+        unidad="productos"
+        vacio="No se encontraron productos."
+        barra={<Buscador valor={globalFilter ?? ''} onCambio={setGlobalFilter} placeholder="Buscar por nombre o código" />}
+      />
 
       {/* Create/Edit Modal */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
@@ -555,6 +415,27 @@ export default function Productos() {
                 <Input id="nombre" {...register('nombre')} />
                 {errors.nombre && (
                   <p className="text-sm text-red-500">{errors.nombre.message}</p>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="codigoBarras">Código de barras</Label>
+                <div className="relative">
+                  <ScanBarcode className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-primary" />
+                  <Input
+                    id="codigoBarras"
+                    autoComplete="off"
+                    placeholder="Haz clic aquí y escanea el producto"
+                    className="pl-10 font-mono"
+                    {...register('codigoBarras')}
+                    onKeyDown={(e) => {
+                      // El lector manda Enter al final: no guardar el formulario todavía
+                      if (e.key === 'Enter') e.preventDefault();
+                    }}
+                  />
+                </div>
+                {errors.codigoBarras && (
+                  <p className="text-sm text-red-500">{errors.codigoBarras.message}</p>
                 )}
               </div>
 
@@ -638,12 +519,34 @@ export default function Productos() {
                       <SelectItem value="caja">Caja</SelectItem>
                       <SelectItem value="paquete">Paquete</SelectItem>
                       <SelectItem value="litro">Litro</SelectItem>
+                      <SelectItem value="kg">Kilogramo (kg)</SelectItem>
                       <SelectItem value="kilogramo">Kilogramo</SelectItem>
                       <SelectItem value="gramo">Gramo</SelectItem>
                       <SelectItem value="mililitro">Mililitro</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
+              </div>
+
+              <div className="flex items-start space-x-2 rounded-lg border p-3">
+                <input
+                  type="checkbox"
+                  id="ventaGranel"
+                  checked={watch('ventaGranel')}
+                  onChange={(e) => {
+                    setValue('ventaGranel', e.target.checked);
+                    if (e.target.checked && (watch('unidadMedida') || 'unidades') === 'unidades') {
+                      setValue('unidadMedida', 'kg');
+                    }
+                  }}
+                  className="mt-1 h-4 w-4 rounded border-gray-300"
+                />
+                <Label htmlFor="ventaGranel" className="leading-snug">
+                  Se vende a granel (por peso)
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    En la caja pedirá los kilos al escanearlo. El precio de venta es por unidad de medida (ej. por kg).
+                  </span>
+                </Label>
               </div>
 
               <div className="flex items-center space-x-2">
