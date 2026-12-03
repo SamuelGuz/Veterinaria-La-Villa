@@ -1,7 +1,8 @@
 import prisma from '../config/database';
-import { CreateMovimientoInput, QueryMovimientosInput } from '../validators';
+import { CreateMovimientoInput, CreateLoteInput, QueryMovimientosInput } from '../validators';
 import { NotFoundError, BadRequestError } from '../middleware/errorHandler';
 import { Prisma } from '@prisma/client';
+import { redondearCantidad, redondearDinero, validarCantidad } from '../utils/cantidades';
 
 // Obtener movimientos con paginación y filtros
 export const getMovimientos = async (query: QueryMovimientosInput) => {
@@ -117,24 +118,30 @@ export const createMovimiento = async (
 
   const stockActual = producto.inventarioActual?.cantidadActual || 0;
 
+  // Decimales solo para productos a granel (el ajuste puede ser negativo)
+  const cantidad =
+    data.tipoMovimiento === 'AJUSTE'
+      ? Math.sign(data.cantidad) * validarCantidad(producto, Math.abs(data.cantidad))
+      : validarCantidad(producto, data.cantidad);
+
   // Validar stock para ventas
   if (data.tipoMovimiento === 'VENTA') {
-    if (data.cantidad > stockActual) {
+    if (cantidad > redondearCantidad(stockActual)) {
       throw new BadRequestError(
-        `Stock insuficiente. Disponible: ${stockActual}, Solicitado: ${data.cantidad}`
+        `Stock insuficiente. Disponible: ${redondearCantidad(stockActual)}, Solicitado: ${cantidad}`
       );
     }
   }
 
   // Calcular total
-  const total = data.cantidad * data.precioUnitario;
+  const total = redondearDinero(new Prisma.Decimal(data.precioUnitario).mul(cantidad));
 
   // Crear movimiento
   const movimiento = await prisma.movimientoInventario.create({
     data: {
       productoId: data.productoId,
       tipoMovimiento: data.tipoMovimiento,
-      cantidad: data.cantidad,
+      cantidad,
       precioUnitario: data.precioUnitario,
       total,
       distribuidorId: data.distribuidorId,
@@ -156,12 +163,12 @@ export const createMovimiento = async (
   let nuevoStock = stockActual;
 
   if (data.tipoMovimiento === 'COMPRA') {
-    nuevoStock = stockActual + data.cantidad;
+    nuevoStock = redondearCantidad(stockActual + cantidad);
   } else if (data.tipoMovimiento === 'VENTA') {
-    nuevoStock = stockActual - data.cantidad;
+    nuevoStock = redondearCantidad(stockActual - cantidad);
   } else if (data.tipoMovimiento === 'AJUSTE') {
     // El ajuste puede ser positivo o negativo
-    nuevoStock = stockActual + data.cantidad;
+    nuevoStock = redondearCantidad(stockActual + cantidad);
   }
 
   // Upsert inventario actual
@@ -176,6 +183,61 @@ export const createMovimiento = async (
     stockAnterior: stockActual,
     stockNuevo: nuevoStock,
   };
+};
+
+// Entrada de mercancía: varias compras en una transacción (todo o nada)
+export const createMovimientosLote = async (data: CreateLoteInput, usuarioId?: number) => {
+  return prisma.$transaction(async (tx) => {
+    if (data.distribuidorId) {
+      const distribuidor = await tx.distribuidor.findUnique({
+        where: { id: data.distribuidorId },
+      });
+      if (!distribuidor) {
+        throw new NotFoundError('Distribuidor no encontrado');
+      }
+    }
+
+    const fecha = new Date();
+    let movimientos = 0;
+
+    for (const item of data.items) {
+      const producto = await tx.producto.findUnique({
+        where: { id: item.productoId },
+        include: { inventarioActual: true },
+      });
+      if (!producto) {
+        throw new NotFoundError(`Producto ${item.productoId} no encontrado`);
+      }
+
+      const cantidad = validarCantidad(producto, item.cantidad);
+      const precioUnitario = new Prisma.Decimal(item.precioUnitario);
+
+      await tx.movimientoInventario.create({
+        data: {
+          productoId: producto.id,
+          tipoMovimiento: 'COMPRA',
+          cantidad,
+          precioUnitario,
+          total: redondearDinero(precioUnitario.mul(cantidad)),
+          distribuidorId: data.distribuidorId,
+          factura: data.factura,
+          notas: data.notas,
+          fecha,
+          usuarioId,
+        },
+      });
+
+      const stockActual = producto.inventarioActual?.cantidadActual || 0;
+      await tx.inventarioActual.upsert({
+        where: { productoId: producto.id },
+        update: { cantidadActual: redondearCantidad(stockActual + cantidad) },
+        create: { productoId: producto.id, cantidadActual: cantidad },
+      });
+      movimientos++;
+    }
+
+    return { movimientos };
+  });
 };
 
 // Obtener movimientos por producto

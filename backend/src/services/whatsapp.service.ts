@@ -317,8 +317,8 @@ export async function searchProducts(searchTerm: string, limit: number = 10) {
     where: {
       activo: true,
       OR: [
-        { nombre: { contains: searchTerm, mode: 'insensitive' } },
-        { descripcion: { contains: searchTerm, mode: 'insensitive' } },
+        { nombre: { contains: searchTerm } },
+        { descripcion: { contains: searchTerm } },
       ],
     },
     include: {

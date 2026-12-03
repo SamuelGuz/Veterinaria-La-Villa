@@ -15,6 +15,14 @@ export const createProductoSchema = z.object({
     .max(1000, 'La descripción no puede exceder 1000 caracteres')
     .optional()
     .nullable(),
+  codigoBarras: z
+    .string()
+    .trim()
+    .max(64, 'El código de barras no puede exceder 64 caracteres')
+    .optional()
+    .nullable()
+    // Vacío = sin código; undefined = no tocar el campo
+    .transform((val) => (val === undefined ? undefined : val ? val : null)),
   categoriaId: z
     .number({ required_error: 'La categoría es requerida' })
     .int('El ID de categoría debe ser un número entero')
@@ -40,6 +48,7 @@ export const createProductoSchema = z.object({
     .min(0, 'El precio de venta no puede ser negativo')
     .optional()
     .default(0),
+  ventaGranel: z.boolean().optional().default(false),
   activo: z.boolean().optional().default(true),
 });
 

@@ -32,6 +32,9 @@ export const registerSchema = z.object({
   rol: z.enum(['ADMIN', 'USER']).optional().default('USER'),
 });
 
+// Primer arranque: crear el administrador (sin elegir rol)
+export const setupSchema = registerSchema.omit({ rol: true });
+
 export const updateUserSchema = z.object({
   email: z.string().email('Email inválido').toLowerCase().trim().optional(),
   nombre: z
@@ -50,4 +53,5 @@ export const updateUserSchema = z.object({
 // Tipos inferidos
 export type LoginInput = z.infer<typeof loginSchema>;
 export type RegisterInput = z.infer<typeof registerSchema>;
+export type SetupInput = z.infer<typeof setupSchema>;
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;

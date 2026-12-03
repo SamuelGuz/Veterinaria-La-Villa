@@ -1,6 +1,8 @@
 import express, { Application, Request, Response } from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import path from 'path';
+import { Server } from 'http';
 
 // Cargar variables de entorno
 dotenv.config();
@@ -15,96 +17,136 @@ import whatsappRoutes from './routes/whatsapp.routes';
 import numeroAutorizadoRoutes from './routes/numeroAutorizado.routes';
 import { initCleanupJobs } from './jobs/cleanup';
 
-// Crear aplicación Express
-const app: Application = express();
-
-// Validar configuración
-validateConfig();
-
-// Middlewares globales
-app.use(cors({
-  origin: config.corsOrigin,
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
-}));
-
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
-
-// Logging de requests (solo en desarrollo)
-if (config.isDevelopment) {
-  app.use((req: Request, res: Response, next) => {
-    console.log(`[${new Date().toISOString()}] ${req.method} ${req.path}`);
-    next();
-  });
+export interface CreateAppOptions {
+  /** Modo app de escritorio: sin bot de WhatsApp y sirviendo el frontend. */
+  desktop?: boolean;
+  /** Carpeta con el build del frontend (index.html + assets). */
+  frontendDir?: string;
 }
 
-// Ruta raíz
-app.get('/', (req: Request, res: Response) => {
-  res.json({
-    success: true,
-    message: 'API Veterinaria La Villa',
-    version: '1.0.0',
-    documentation: '/api/health',
-  });
-});
+// Crear aplicación Express
+export function createApp(options: CreateAppOptions = {}): Application {
+  const { desktop = false, frontendDir } = options;
+  const app: Application = express();
 
-// Montar rutas de la API
-app.use('/api', routes);
+  // Validar configuración
+  validateConfig();
 
-// Montar rutas de WhatsApp Bot
-app.use('/webhook/whatsapp', whatsappRoutes);
-app.use('/api/numeros-autorizados', numeroAutorizadoRoutes);
+  // Middlewares globales
+  if (!desktop) {
+    app.use(cors({
+      origin: config.corsOrigin,
+      credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
+    }));
+  }
 
-// Manejo de rutas no encontradas
-app.use(notFoundHandler);
+  app.use(express.json({ limit: '10mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// Manejo global de errores
-app.use(errorHandler);
+  // Logging de requests (solo en desarrollo)
+  if (config.isDevelopment) {
+    app.use((req: Request, res: Response, next) => {
+      console.log(`[${new Date().toISOString()}] ${req.method} ${req.path}`);
+      next();
+    });
+  }
+
+  // Montar rutas de la API
+  app.use('/api', routes);
+
+  if (desktop) {
+    // Rutas API inexistentes: 404 en JSON (no el index.html del frontend)
+    app.use('/api', notFoundHandler);
+
+    if (frontendDir) {
+      app.use(express.static(frontendDir, { index: 'index.html' }));
+      // Fallback SPA: cualquier GET que no sea un archivo devuelve index.html
+      app.get('*', (req: Request, res: Response) => {
+        res.sendFile(path.join(frontendDir, 'index.html'));
+      });
+    }
+  } else {
+    // Ruta raíz
+    app.get('/', (req: Request, res: Response) => {
+      res.json({
+        success: true,
+        message: 'API Veterinaria La Villa',
+        version: '1.0.0',
+        documentation: '/api/health',
+      });
+    });
+
+    // Montar rutas de WhatsApp Bot
+    app.use('/webhook/whatsapp', whatsappRoutes);
+    app.use('/api/numeros-autorizados', numeroAutorizadoRoutes);
+  }
+
+  // Manejo de rutas no encontradas
+  app.use(notFoundHandler);
+
+  // Manejo global de errores
+  app.use(errorHandler);
+
+  return app;
+}
 
 // Iniciar servidor
-const startServer = async (): Promise<void> => {
-  try {
-    // Conectar a la base de datos
-    await connectDatabase();
+export const startServer = async (
+  port: number = config.port,
+  options: CreateAppOptions & { host?: string } = {}
+): Promise<Server> => {
+  const { host, ...appOptions } = options;
 
-    // Inicializar cron jobs de limpieza (WhatsApp Bot)
+  // Conectar a la base de datos
+  await connectDatabase();
+
+  // Inicializar cron jobs de limpieza (WhatsApp Bot)
+  if (!appOptions.desktop) {
     initCleanupJobs();
+  }
 
-    // Iniciar servidor HTTP
-    app.listen(config.port, () => {
+  const app = createApp(appOptions);
+
+  // Iniciar servidor HTTP
+  return new Promise((resolve, reject) => {
+    const onListening = () => {
       console.log(`
 ╔════════════════════════════════════════════════════════════╗
 ║                                                            ║
 ║   🐾 Veterinaria La Villa - API Server                     ║
 ║                                                            ║
-║   ✅ Servidor corriendo en: http://localhost:${config.port}         ║
+║   ✅ Servidor corriendo en: http://localhost:${port}         ║
 ║   📊 Ambiente: ${config.nodeEnv.padEnd(20)}                    ║
-║   🔗 Health check: http://localhost:${config.port}/api/health      ║
-║   📱 WhatsApp webhook: http://localhost:${config.port}/webhook/whatsapp ║
+║   🔗 Health check: http://localhost:${port}/api/health      ║
 ║                                                            ║
 ╚════════════════════════════════════════════════════════════╝
       `);
-    });
-  } catch (error) {
-    console.error('❌ Error al iniciar el servidor:', error);
-    process.exit(1);
-  }
+      resolve(server);
+    };
+    const server = host ? app.listen(port, host, onListening) : app.listen(port, onListening);
+    server.once('error', reject);
+  });
 };
 
-// Manejo de señales de terminación
-process.on('SIGINT', async () => {
-  console.log('\n👋 Cerrando servidor...');
-  process.exit(0);
-});
+// Arranque directo (npm run dev / npm start)
+if (require.main === module) {
+  // Manejo de señales de terminación
+  process.on('SIGINT', async () => {
+    console.log('\n👋 Cerrando servidor...');
+    process.exit(0);
+  });
 
-process.on('SIGTERM', async () => {
-  console.log('\n👋 Cerrando servidor...');
-  process.exit(0);
-});
+  process.on('SIGTERM', async () => {
+    console.log('\n👋 Cerrando servidor...');
+    process.exit(0);
+  });
 
-// Iniciar
-startServer();
+  startServer().catch((error) => {
+    console.error('❌ Error al iniciar el servidor:', error);
+    process.exit(1);
+  });
+}
 
-export default app;
+export default createApp;

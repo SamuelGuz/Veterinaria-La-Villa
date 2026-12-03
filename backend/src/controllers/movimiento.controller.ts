@@ -1,6 +1,26 @@
 import { Request, Response, NextFunction } from 'express';
 import * as movimientoService from '../services/movimiento.service';
-import { CreateMovimientoInput, QueryMovimientosInput } from '../validators';
+import { CreateMovimientoInput, CreateLoteInput, QueryMovimientosInput } from '../validators';
+
+// Registrar entrada de mercancía (varias compras)
+export const createMovimientosLote = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const data: CreateLoteInput = req.body;
+    const result = await movimientoService.createMovimientosLote(data, req.user?.id);
+
+    res.status(201).json({
+      success: true,
+      message: 'Entrada de mercancía registrada correctamente',
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
 
 // Obtener todos los movimientos
 export const getMovimientos = async (

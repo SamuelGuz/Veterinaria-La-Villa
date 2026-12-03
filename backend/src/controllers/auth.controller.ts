@@ -1,6 +1,44 @@
 import { Request, Response, NextFunction } from 'express';
 import * as authService from '../services/auth.service';
-import { LoginInput, RegisterInput } from '../validators';
+import { LoginInput, RegisterInput, SetupInput } from '../validators';
+
+// Primer arranque: ¿falta crear el administrador?
+export const getSetupStatus = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const status = await authService.getSetupStatus();
+
+    res.status(200).json({
+      success: true,
+      data: status,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Primer arranque: crear el administrador
+export const setup = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const data: SetupInput = req.body;
+    const result = await authService.setup(data);
+
+    res.status(201).json({
+      success: true,
+      message: 'Administrador creado',
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
 
 // Login
 export const login = async (
