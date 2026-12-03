@@ -1,6 +1,6 @@
 import prisma from '../config/database';
 import { CreateProductoInput, UpdateProductoInput, QueryProductosInput } from '../validators';
-import { NotFoundError } from '../middleware/errorHandler';
+import { NotFoundError, ConflictError } from '../middleware/errorHandler';
 import { Prisma } from '@prisma/client';
 
 // Tipo para producto con relaciones
@@ -36,8 +36,9 @@ export const getProductos = async (query: QueryProductosInput) => {
     activo,
     ...(search && {
       OR: [
-        { nombre: { contains: search, mode: 'insensitive' } },
-        { descripcion: { contains: search, mode: 'insensitive' } },
+        { nombre: { contains: search } },
+        { descripcion: { contains: search } },
+        { codigoBarras: { contains: search } },
       ],
     }),
     ...(categoriaId && { categoriaId }),
@@ -117,8 +118,43 @@ export const getProductoById = async (id: number): Promise<ProductoConStock> => 
   return producto;
 };
 
+// Verificar que un código de barras no esté asignado a otro producto
+const verificarCodigoLibre = async (codigoBarras: string | null | undefined, productoId?: number) => {
+  if (!codigoBarras) return;
+  const otro = await prisma.producto.findUnique({ where: { codigoBarras } });
+  if (otro && otro.id !== productoId) {
+    throw new ConflictError(`El código ${codigoBarras} ya está asignado a "${otro.nombre}"`);
+  }
+};
+
+// Obtener producto por código de barras (incluye inactivos: la caja decide)
+export const getProductoByCodigo = async (codigo: string) => {
+  const producto = await prisma.producto.findUnique({
+    where: { codigoBarras: codigo.trim() },
+    include: {
+      categoria: {
+        select: { id: true, nombre: true },
+      },
+      inventarioActual: {
+        select: { cantidadActual: true, ultimaActualizacion: true },
+      },
+    },
+  });
+
+  if (!producto) {
+    throw new NotFoundError('Código de barras no registrado');
+  }
+
+  return {
+    ...producto,
+    stockActual: producto.inventarioActual?.cantidadActual || 0,
+  };
+};
+
 // Crear producto
 export const createProducto = async (data: CreateProductoInput) => {
+  await verificarCodigoLibre(data.codigoBarras);
+
   // Verificar que la categoría existe
   const categoria = await prisma.categoria.findUnique({
     where: { id: data.categoriaId },
@@ -133,11 +169,13 @@ export const createProducto = async (data: CreateProductoInput) => {
     data: {
       nombre: data.nombre,
       descripcion: data.descripcion,
+      codigoBarras: data.codigoBarras ?? null,
       categoriaId: data.categoriaId,
       stockMinimo: data.stockMinimo || 0,
       unidadMedida: data.unidadMedida || 'unidades',
       precioCompra: data.precioCompra || 0,
       precioVenta: data.precioVenta || 0,
+      ventaGranel: data.ventaGranel ?? false,
       activo: data.activo ?? true,
       inventarioActual: {
         create: {
@@ -166,6 +204,8 @@ export const updateProducto = async (id: number, data: UpdateProductoInput) => {
   if (!existingProducto) {
     throw new NotFoundError('Producto no encontrado');
   }
+
+  await verificarCodigoLibre(data.codigoBarras, id);
 
   // Si se cambia la categoría, verificar que existe
   if (data.categoriaId) {
@@ -202,10 +242,10 @@ export const deleteProducto = async (id: number) => {
     throw new NotFoundError('Producto no encontrado');
   }
 
-  // Soft delete
+  // Soft delete (libera el código de barras para poder usarlo en otro producto)
   await prisma.producto.update({
     where: { id },
-    data: { activo: false },
+    data: { activo: false, codigoBarras: null },
   });
 
   return { message: 'Producto eliminado correctamente' };

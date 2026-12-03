@@ -6,6 +6,8 @@ import movimientoRoutes from './movimiento.routes';
 import estadisticasRoutes from './estadisticas.routes';
 import distribuidorRoutes from './distribuidor.routes';
 import whatsappActivationRoutes from './whatsapp-activation.routes';
+import ventaRoutes from './venta.routes';
+import configuracionRoutes from './configuracion.routes';
 
 const router = Router();
 
@@ -14,6 +16,8 @@ router.use('/auth', authRoutes);
 router.use('/productos', productoRoutes);
 router.use('/catalogo', catalogoRoutes);
 router.use('/movimientos', movimientoRoutes);
+router.use('/ventas', ventaRoutes);
+router.use('/configuracion', configuracionRoutes);
 router.use('/estadisticas', estadisticasRoutes);
 router.use('/distribuidores', distribuidorRoutes);
 router.use('/whatsapp/activation', whatsappActivationRoutes);

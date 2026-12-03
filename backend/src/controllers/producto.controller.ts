@@ -40,6 +40,24 @@ export const getProductoById = async (
   }
 };
 
+// Obtener producto por código de barras
+export const getProductoByCodigo = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const producto = await productoService.getProductoByCodigo(req.params.codigo);
+
+    res.status(200).json({
+      success: true,
+      data: producto,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // Crear producto
 export const createProducto = async (
   req: Request,

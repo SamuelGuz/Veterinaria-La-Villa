@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import prisma from '../config/database';
 import { config } from '../config';
-import { LoginInput, RegisterInput } from '../validators';
+import { LoginInput, RegisterInput, SetupInput } from '../validators';
 import { ConflictError, UnauthorizedError } from '../middleware/errorHandler';
 
 interface AuthResult {
@@ -56,6 +56,21 @@ export const login = async (data: LoginInput): Promise<AuthResult> => {
     },
     token,
   };
+};
+
+// Primer arranque: ¿hace falta crear el administrador?
+export const getSetupStatus = async () => {
+  const usuarios = await prisma.user.count();
+  return { necesitaConfiguracion: usuarios === 0 };
+};
+
+// Primer arranque: crear el administrador (solo si no hay ningún usuario)
+export const setup = async (data: SetupInput): Promise<AuthResult> => {
+  const usuarios = await prisma.user.count();
+  if (usuarios > 0) {
+    throw new ConflictError('El sistema ya tiene un administrador configurado');
+  }
+  return register({ ...data, rol: 'ADMIN' });
 };
 
 // Servicio de Registro

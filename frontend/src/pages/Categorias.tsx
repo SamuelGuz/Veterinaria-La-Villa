@@ -8,7 +8,6 @@ import {
   getPaginationRowModel,
   getSortedRowModel,
   getFilteredRowModel,
-  flexRender,
   ColumnDef,
   SortingState,
 } from '@tanstack/react-table';
@@ -19,7 +18,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -29,14 +27,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -45,17 +35,17 @@ import {
 } from '@/components/ui/dropdown-menu';
 import {
   Plus,
-  Search,
   MoreHorizontal,
   Pencil,
   Trash2,
   Loader2,
   Tags,
   ArrowUpDown,
-  ChevronLeft,
-  ChevronRight,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
+import { PageHeader } from '@/components/layout/PageHeader';
+import { TablaDatos, Buscador } from '@/components/layout/TablaDatos';
+
 
 const categoriaSchema = z.object({
   nombre: z.string().min(1, 'El nombre es requerido').max(100, 'Máximo 100 caracteres'),
@@ -182,13 +172,7 @@ export default function Categorias() {
     {
       accessorKey: 'nombre',
       header: ({ column }) => (
-        <Button
-          variant="ghost"
-          onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
-        >
-          Nombre
-          <ArrowUpDown className="ml-2 h-4 w-4" />
-        </Button>
+        <button type="button" className="-ml-1 inline-flex items-center gap-1 rounded px-1 uppercase hover:text-foreground" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}>Nombre<ArrowUpDown className="h-3 w-3" /></button>
       ),
       cell: ({ row }) => (
         <div className="flex items-center gap-2">
@@ -287,119 +271,25 @@ export default function Categorias() {
   }
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight">Categorías</h1>
-          <p className="text-sm text-muted-foreground">
-            Gestiona las categorías de productos
-          </p>
-        </div>
-        <Button onClick={openCreateModal} className="w-full sm:w-auto">
-          <Plus className="mr-2 h-4 w-4" />
-          Nueva Categoría
-        </Button>
-      </div>
+    <div>
+      <PageHeader
+        titulo="Categorías"
+        descripcion="Agrupa los productos para encontrarlos y analizarlos"
+        acciones={
+          <Button onClick={openCreateModal}>
+            <Plus className="mr-2 h-4 w-4" />
+            Nueva categoría
+          </Button>
+        }
+      />
 
-      {/* Table Card */}
-      <Card>
-        <CardHeader className="p-3 sm:p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
-              <Tags className="h-4 w-4 sm:h-5 sm:w-5" />
-              Lista de Categorías
-            </CardTitle>
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder="Buscar categorías..."
-                value={globalFilter ?? ''}
-                onChange={(e) => setGlobalFilter(e.target.value)}
-                className="pl-9 text-sm"
-              />
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="p-2 sm:p-6 pt-0">
-          <div className="rounded-md border overflow-x-auto">
-            <Table>
-              <TableHeader>
-                {table.getHeaderGroups().map((headerGroup) => (
-                  <TableRow key={headerGroup.id}>
-                    {headerGroup.headers.map((header) => (
-                      <TableHead key={header.id} className="whitespace-nowrap text-xs sm:text-sm">
-                        {header.isPlaceholder
-                          ? null
-                          : flexRender(
-                              header.column.columnDef.header,
-                              header.getContext()
-                            )}
-                      </TableHead>
-                    ))}
-                  </TableRow>
-                ))}
-              </TableHeader>
-              <TableBody>
-                {table.getRowModel().rows?.length ? (
-                  table.getRowModel().rows.map((row) => (
-                    <TableRow key={row.id}>
-                      {row.getVisibleCells().map((cell) => (
-                        <TableCell key={cell.id} className="text-xs sm:text-sm py-2 sm:py-4">
-                          {flexRender(
-                            cell.column.columnDef.cell,
-                            cell.getContext()
-                          )}
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  ))
-                ) : (
-                  <TableRow>
-                    <TableCell
-                      colSpan={columns.length}
-                      className="h-24 text-center"
-                    >
-                      No se encontraron categorías.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
-          {/* Pagination */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-2 py-4">
-            <p className="text-xs sm:text-sm text-muted-foreground">
-              {table.getRowModel().rows.length}/{categorias.length} categorías
-            </p>
-            <div className="flex items-center space-x-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => table.previousPage()}
-                disabled={!table.getCanPreviousPage()}
-                className="h-8 w-8 p-0 sm:h-9 sm:w-auto sm:px-3"
-              >
-                <ChevronLeft className="h-4 w-4" />
-                <span className="hidden sm:inline ml-1">Anterior</span>
-              </Button>
-              <span className="text-xs sm:text-sm">
-                {table.getState().pagination.pageIndex + 1}/{table.getPageCount() || 1}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => table.nextPage()}
-                disabled={!table.getCanNextPage()}
-                className="h-8 w-8 p-0 sm:h-9 sm:w-auto sm:px-3"
-              >
-                <span className="hidden sm:inline mr-1">Siguiente</span>
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      <TablaDatos
+        table={table}
+        total={categorias.length}
+        unidad="categorías"
+        vacio="No se encontraron categorías."
+        barra={<Buscador valor={globalFilter ?? ''} onCambio={setGlobalFilter} placeholder="Buscar categorías..." />}
+      />
 
       {/* Create/Edit Modal */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>

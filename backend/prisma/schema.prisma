@@ -1,13 +1,13 @@
 // Generador de schema.prisma
-// Este archivo es el esquema de la base de datos
+// Este archivo es el esquema de la base de datos (SQLite local, app de escritorio)
 
 generator client {
   provider      = "prisma-client-js"
-  binaryTargets = ["native", "debian-openssl-3.0.x"]
+  binaryTargets = ["native"]
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
 
@@ -25,6 +25,7 @@ model User {
 
   // Relaciones
   movimientos MovimientoInventario[]
+  ventas      Venta[]
 
   @@map("users")
 }
@@ -34,8 +35,8 @@ model User {
 // ============================================
 model Categoria {
   id          Int      @id @default(autoincrement())
-  nombre      String   @db.VarChar(100)
-  descripcion String?  @db.Text
+  nombre      String
+  descripcion String?
   activo      Boolean  @default(true)
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
@@ -51,11 +52,11 @@ model Categoria {
 // ============================================
 model Distribuidor {
   id        Int      @id @default(autoincrement())
-  nombre    String   @db.VarChar(200)
-  contacto  String?  @db.VarChar(100)
-  telefono  String?  @db.VarChar(20)
-  email     String?  @db.VarChar(100)
-  direccion String?  @db.Text
+  nombre    String
+  contacto  String?
+  telefono  String?
+  email     String?
+  direccion String?
   activo    Boolean  @default(true)
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -71,19 +72,21 @@ model Distribuidor {
 // ============================================
 model Producto {
   id           Int      @id @default(autoincrement())
-  nombre       String   @db.VarChar(300)
-  descripcion  String?  @db.Text
+  nombre       String
+  descripcion  String?
+  codigoBarras String?  @unique @map("codigo_barras")
   categoriaId  Int      @map("categoria_id")
   stockMinimo  Int      @default(0) @map("stock_minimo")
-  unidadMedida String?  @default("unidades") @map("unidad_medida") @db.VarChar(50)
-  precioCompra Decimal? @default(0) @map("precio_compra") @db.Decimal(12, 2)
-  precioVenta  Decimal? @default(0) @map("precio_venta") @db.Decimal(12, 2)
+  unidadMedida String?  @default("unidades") @map("unidad_medida")
+  ventaGranel  Boolean  @default(false) @map("venta_granel") // true: se vende por peso/fracción (ej. kg)
+  precioCompra Decimal? @default(0) @map("precio_compra")
+  precioVenta  Decimal? @default(0) @map("precio_venta")
   activo       Boolean  @default(true)
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   // Relaciones
-  categoria        Categoria             @relation(fields: [categoriaId], references: [id])
+  categoria        Categoria              @relation(fields: [categoriaId], references: [id])
   movimientos      MovimientoInventario[]
   inventarioActual InventarioActual?
 
@@ -92,30 +95,55 @@ model Producto {
 }
 
 // ============================================
+// MODELO: Venta (ticket con varios renglones)
+// ============================================
+model Venta {
+  id         Int      @id @default(autoincrement()) // También es el folio del ticket
+  fecha      DateTime @default(now())
+  usuarioId  Int?     @map("usuario_id")
+  total      Decimal
+  metodoPago String   @default("EFECTIVO") @map("metodo_pago") // EFECTIVO, TARJETA, TRANSFERENCIA
+  pagoCon    Decimal? @map("pago_con")
+  cambio     Decimal?
+  notas      String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  // Relaciones
+  usuario     User?                  @relation(fields: [usuarioId], references: [id])
+  movimientos MovimientoInventario[]
+
+  @@index([fecha], name: "idx_ventas_fecha")
+  @@map("ventas")
+}
+
+// ============================================
 // MODELO: Movimiento de Inventario
 // ============================================
 model MovimientoInventario {
-  id             Int       @id @default(autoincrement())
-  productoId     Int       @map("producto_id")
-  tipoMovimiento String    @map("tipo_movimiento") @db.VarChar(20) // COMPRA, VENTA, AJUSTE
-  cantidad       Int
-  precioUnitario Decimal   @map("precio_unitario") @db.Decimal(12, 2)
-  total          Decimal   @db.Decimal(12, 2)
-  distribuidorId Int?      @map("distribuidor_id")
-  factura        String?   @db.VarChar(100)
-  fecha          DateTime  @default(now())
-  usuarioId      Int?      @map("usuario_id")
-  notas          String?   @db.Text
-  createdAt      DateTime  @default(now()) @map("created_at")
+  id             Int      @id @default(autoincrement())
+  productoId     Int      @map("producto_id")
+  tipoMovimiento String   @map("tipo_movimiento") // COMPRA, VENTA, AJUSTE
+  cantidad       Float // Decimal solo para productos a granel (máx. 3 decimales)
+  precioUnitario Decimal  @map("precio_unitario")
+  total          Decimal
+  distribuidorId Int?     @map("distribuidor_id")
+  ventaId        Int?     @map("venta_id")
+  factura        String?
+  fecha          DateTime @default(now())
+  usuarioId      Int?     @map("usuario_id")
+  notas          String?
+  createdAt      DateTime @default(now()) @map("created_at")
 
   // Relaciones
-  producto    Producto      @relation(fields: [productoId], references: [id])
+  producto     Producto      @relation(fields: [productoId], references: [id])
   distribuidor Distribuidor? @relation(fields: [distribuidorId], references: [id])
-  usuario     User?         @relation(fields: [usuarioId], references: [id])
+  venta        Venta?        @relation(fields: [ventaId], references: [id])
+  usuario      User?         @relation(fields: [usuarioId], references: [id])
 
   @@index([fecha(sort: Desc)], name: "idx_movimientos_fecha")
   @@index([productoId], name: "idx_movimientos_producto")
   @@index([tipoMovimiento], name: "idx_movimientos_tipo")
+  @@index([ventaId], name: "idx_movimientos_venta")
   @@map("movimientos_inventario")
 }
 
@@ -124,7 +152,7 @@ model MovimientoInventario {
 // ============================================
 model InventarioActual {
   productoId          Int      @id @map("producto_id")
-  cantidadActual      Int      @default(0) @map("cantidad_actual")
+  cantidadActual      Float    @default(0) @map("cantidad_actual")
   ultimaActualizacion DateTime @default(now()) @updatedAt @map("ultima_actualizacion")
 
   // Relaciones
@@ -134,15 +162,36 @@ model InventarioActual {
 }
 
 // ============================================
+// MODELO: Configuración del negocio y del ticket (una sola fila, id = 1)
+// ============================================
+model ConfiguracionNegocio {
+  id                  Int      @id @default(1)
+  nombreNegocio       String   @default("Veterinaria La Villa") @map("nombre_negocio")
+  direccion           String?
+  telefono            String?
+  nit                 String? // Identificador tributario (Colombia)
+  mensajePie          String?  @default("¡Gracias por su compra!") @map("mensaje_pie")
+  logo                String? // Data URL de la imagen; null = logo por defecto
+  mostrarLogo         Boolean  @default(true) @map("mostrar_logo")
+  tamanoLetra         String   @default("GRANDE") @map("tamano_letra") // NORMAL, GRANDE, EXTRA
+  impresora           String? // Nombre de la impresora en Windows; null = predeterminada
+  impresionSilenciosa Boolean  @default(true) @map("impresion_silenciosa")
+  copias              Int      @default(1)
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  @@map("configuracion_negocio")
+}
+
+// ============================================
 // MODELO: Número Autorizado (WhatsApp Bot)
 // ============================================
 model NumeroAutorizado {
-  id          Int      @id @default(autoincrement())
-  telefono    String   @unique @db.VarChar(20) // Formato: 521234567890
-  nombre      String   @db.VarChar(100)
-  activo      Boolean  @default(true)
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  id        Int      @id @default(autoincrement())
+  telefono  String   @unique // Formato: 521234567890
+  nombre    String
+  activo    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   // Relaciones (MensajeProcesado ya no FK aquí para permitir idempotencia de cualquier número)
   confirmaciones ConfirmacionPendiente[]
@@ -154,12 +203,12 @@ model NumeroAutorizado {
 // MODELO: Mensaje Procesado (Idempotencia)
 // ============================================
 model MensajeProcesado {
-  id           Int      @id @default(autoincrement())
-  messageId    String   @unique @map("message_id") @db.VarChar(100) // ID único del mensaje de WhatsApp
-  telefono     String   @db.VarChar(20) // Sin FK: webhooks de prueba y números no autorizados también se registran
-  hashMensaje  String   @map("hash_mensaje") @db.VarChar(64) // SHA-256 del contenido
-  resultado    String   @db.Text // Respuesta enviada
-  procesadoAt  DateTime @default(now()) @map("procesado_at")
+  id          Int      @id @default(autoincrement())
+  messageId   String   @unique @map("message_id") // ID único del mensaje de WhatsApp
+  telefono    String // Sin FK: webhooks de prueba y números no autorizados también se registran
+  hashMensaje String   @map("hash_mensaje") // SHA-256 del contenido
+  resultado   String // Respuesta enviada
+  procesadoAt DateTime @default(now()) @map("procesado_at")
 
   @@index([telefono], name: "idx_mensajes_telefono")
   @@index([procesadoAt], name: "idx_mensajes_fecha")
@@ -171,14 +220,14 @@ model MensajeProcesado {
 // ============================================
 model ConfirmacionPendiente {
   id             Int      @id @default(autoincrement())
-  token          String   @unique @db.VarChar(10) // Código corto: SI1234
-  telefono       String   @db.VarChar(20)
-  tipoOperacion  String   @map("tipo_operacion") @db.VarChar(20) // COMPRA, VENTA, AJUSTE
+  token          String   @unique // Código corto: SI1234
+  telefono       String
+  tipoOperacion  String   @map("tipo_operacion") // COMPRA, VENTA, AJUSTE
   productoId     Int      @map("producto_id")
   cantidad       Int
-  precioUnitario Decimal  @map("precio_unitario") @db.Decimal(12, 2)
+  precioUnitario Decimal  @map("precio_unitario")
   distribuidorId Int?     @map("distribuidor_id")
-  notas          String?  @db.Text
+  notas          String?
   expiresAt      DateTime @map("expires_at")
   createdAt      DateTime @default(now()) @map("created_at")
 

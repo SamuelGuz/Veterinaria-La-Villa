@@ -101,9 +101,19 @@ export interface Distribuidor {
   updatedAt: string;
 }
 
+// Mensaje de error legible de una respuesta de la API
+export function mensajeError(error: unknown, porDefecto = 'Ocurrió un error'): string {
+  const data = (error as AxiosError<ApiResponse<unknown>>)?.response?.data;
+  if (data?.errors?.length) return data.errors[0].message;
+  if (data?.message) return data.message;
+  if ((error as AxiosError)?.code === 'ERR_NETWORK') return 'No hay conexión con el servidor local';
+  return porDefecto;
+}
+
 export interface Producto {
   id: string;
-  codigo: string;
+  codigoBarras: string | null;
+  ventaGranel: boolean;
   nombre: string;
   descripcion: string | null;
   categoriaId: string;
@@ -136,7 +146,7 @@ export interface Producto {
 export interface Movimiento {
   id: number;
   productoId: number;
-  producto: { id: number; nombre: string; codigo?: string; unidadMedida: string | null };
+  producto: { id: number; nombre: string; codigoBarras?: string | null; unidadMedida: string | null };
   tipoMovimiento: 'COMPRA' | 'VENTA' | 'AJUSTE' | 'ENTRADA' | 'SALIDA' | 'DEVOLUCION';
   cantidad: number;
   precioUnitario: number;
@@ -156,6 +166,51 @@ export interface Movimiento {
 // Alias for backwards compatibility
 export type MovimientoInventario = Movimiento;
 
+export type MetodoPago = 'EFECTIVO' | 'TARJETA' | 'TRANSFERENCIA';
+
+export interface RenglonVenta {
+  productoId: number;
+  nombre: string;
+  codigoBarras: string | null;
+  unidadMedida: string | null;
+  ventaGranel: boolean;
+  cantidad: number;
+  precioUnitario: string;
+  total: string;
+}
+
+export interface Venta {
+  id: number;
+  fecha: string;
+  usuarioId: number | null;
+  total: string;
+  metodoPago: MetodoPago;
+  pagoCon: string | null;
+  cambio: string | null;
+  notas: string | null;
+  usuario: { id: number; nombre: string } | null;
+  renglones: RenglonVenta[];
+}
+
+export interface VentaResumen extends Omit<Venta, 'renglones'> {
+  articulos: number;
+}
+
+export interface Configuracion {
+  id: number;
+  nombreNegocio: string;
+  direccion: string | null;
+  telefono: string | null;
+  nit: string | null;
+  mensajePie: string | null;
+  logo: string | null;
+  mostrarLogo: boolean;
+  tamanoLetra: 'NORMAL' | 'GRANDE' | 'EXTRA';
+  impresora: string | null;
+  impresionSilenciosa: boolean;
+  copias: number;
+}
+
 // ============================================
 // SERVICIOS DE API
 // ============================================
@@ -171,6 +226,12 @@ export const authApi = {
   me: () => api.get<ApiResponse<User>>('/auth/me'),
   
   verify: () => api.get<ApiResponse<User>>('/auth/verify'),
+
+  setupStatus: () =>
+    api.get<ApiResponse<{ necesitaConfiguracion: boolean }>>('/auth/setup-status'),
+
+  setup: (nombre: string, email: string, password: string) =>
+    api.post<ApiResponse<AuthResponse>>('/auth/setup', { nombre, email, password }),
 };
 
 // Productos
@@ -189,6 +250,34 @@ export const productosApi = {
   delete: (id: number) => api.delete<ApiResponse<null>>(`/productos/${id}`),
   
   getStockBajo: () => api.get<ApiResponse<Producto[]>>('/productos/stock-bajo'),
+
+  getByCodigo: (codigo: string) =>
+    api.get<ApiResponse<Producto>>(`/productos/codigo/${encodeURIComponent(codigo)}`),
+};
+
+// Ventas (caja)
+export const ventasApi = {
+  create: (data: {
+    items: { productoId: number; cantidad: number }[];
+    metodoPago: MetodoPago;
+    pagoCon?: number | null;
+  }) => api.post<ApiResponse<Venta>>('/ventas', data),
+
+  getAll: (params?: Record<string, string | number>) =>
+    api.get<PaginatedResponse<VentaResumen> & { resumen: { totalVentas: number; montoTotal: string } }>(
+      '/ventas',
+      { params }
+    ),
+
+  getById: (id: number) => api.get<ApiResponse<Venta>>(`/ventas/${id}`),
+};
+
+// Configuración del negocio y del ticket
+export const configuracionApi = {
+  get: () => api.get<ApiResponse<Configuracion>>('/configuracion'),
+
+  update: (data: Partial<Omit<Configuracion, 'id'>>) =>
+    api.put<ApiResponse<Configuracion>>('/configuracion', data),
 };
 
 // Categorías
@@ -245,6 +334,12 @@ export const movimientosApi = {
     factura?: string | null;
   }) => api.post<ApiResponse<Movimiento>>('/movimientos', data),
   
+  createLote: (data: {
+    distribuidorId?: number | null;
+    factura?: string | null;
+    items: { productoId: number; cantidad: number; precioUnitario: number }[];
+  }) => api.post<ApiResponse<{ movimientos: number }>>('/movimientos/lote', data),
+
   getByProducto: (productoId: number, limit?: number) =>
     api.get<ApiResponse<Movimiento[]>>(`/movimientos/producto/${productoId}`, {
       params: { limit },

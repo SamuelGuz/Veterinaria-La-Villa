@@ -8,24 +8,16 @@ export function Layout() {
   const { sidebarOpen, mobileMenuOpen, setMobileMenuOpen } = useUIStore();
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Mobile overlay */}
+    <div className="min-h-screen bg-canvas">
+      {/* Fondo para cerrar el menú en pantallas chicas */}
       {mobileMenuOpen && (
-        <div 
-          className="fixed inset-0 z-30 bg-black/50 lg:hidden transition-opacity duration-300"
-          onClick={() => setMobileMenuOpen(false)}
-        />
+        <div className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setMobileMenuOpen(false)} />
       )}
-      
+
       <Sidebar />
-      <div
-        className={cn(
-          'transition-all duration-300 min-h-screen',
-          sidebarOpen ? 'lg:ml-64' : 'lg:ml-16'
-        )}
-      >
+      <div className={cn('min-h-screen', sidebarOpen ? 'lg:ml-60' : 'lg:ml-16')}>
         <Header />
-        <main className="p-3 sm:p-4 lg:p-6">
+        <main className="px-4 py-5 lg:px-6">
           <Outlet />
         </main>
       </div>

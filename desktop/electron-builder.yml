@@ -1,0 +1,43 @@
+appId: mx.veterinarialavilla.caja
+productName: Veterinaria La Villa
+copyright: Veterinaria La Villa
+artifactName: Veterinaria-La-Villa-Instalador-${version}.${ext}
+
+directories:
+  output: release
+
+files:
+  - dist/**
+  - package.json
+  # Cliente de Prisma generado (incluye el motor de Windows). Al ser una carpeta
+  # que empieza con punto, se declara explícitamente.
+  - from: node_modules/.prisma/client
+    to: node_modules/.prisma/client
+    filter:
+      - "**/*"
+      - "!deno/**"
+      - "!libquery_engine-*"
+
+# El motor de la base de datos es una librería nativa: va fuera del .asar
+asarUnpack:
+  - node_modules/.prisma/client/*.node
+
+extraResources:
+  - from: ../frontend/dist
+    to: frontend
+  - from: ../backend/prisma/migrations
+    to: migrations
+
+win:
+  target: nsis
+  icon: ../frontend/utils/Logo.png
+
+# Instalador de un clic, sin permisos de administrador, con ícono en el escritorio
+nsis:
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Veterinaria La Villa
+  runAfterFinish: true
+  deleteAppDataOnUninstall: false

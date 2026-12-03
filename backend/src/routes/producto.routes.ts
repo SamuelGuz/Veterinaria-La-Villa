@@ -12,6 +12,7 @@ router.use(authenticate);
 // Rutas de productos
 router.get('/', validateQuery(queryProductosSchema), productoController.getProductos);
 router.get('/stock-bajo', productoController.getProductosStockBajo);
+router.get('/codigo/:codigo', productoController.getProductoByCodigo);
 router.get('/:id', productoController.getProductoById);
 router.post('/', validateBody(createProductoSchema), productoController.createProducto);
 router.put('/:id', validateBody(updateProductoSchema), productoController.updateProducto);

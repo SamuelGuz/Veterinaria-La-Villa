@@ -45,3 +45,9 @@ coverage/
 *.tmp
 *.temp
 .cache/
+
+# Bases de datos SQLite locales (desarrollo / pruebas)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm

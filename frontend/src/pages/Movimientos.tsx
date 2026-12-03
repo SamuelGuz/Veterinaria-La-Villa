@@ -9,18 +9,16 @@ import {
   getPaginationRowModel,
   getSortedRowModel,
   getFilteredRowModel,
-  flexRender,
   ColumnDef,
   SortingState,
 } from '@tanstack/react-table';
-import { movimientosApi, productosApi, distribuidoresApi, categoriasApi } from '@/lib/api';
+import { movimientosApi, productosApi, distribuidoresApi, categoriasApi, mensajeError } from '@/lib/api';
 import { MovimientoInventario, Producto, Distribuidor } from '@/lib/api';
 import { formatCurrency, formatDate, cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -37,28 +35,19 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
   Plus,
-  Search,
   Loader2,
   ArrowUpDown,
-  ChevronLeft,
-  ChevronRight,
   ArrowUpRight,
   ArrowDownRight,
   ArrowLeftRight,
   RefreshCw,
-  Filter,
   X,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
+import { PageHeader } from '@/components/layout/PageHeader';
+import { TablaDatos, Buscador, Derecha } from '@/components/layout/TablaDatos';
+
 
 type TipoMovimiento = 'COMPRA' | 'VENTA' | 'AJUSTE';
 
@@ -68,7 +57,8 @@ const movimientoSchema = z.object({
   categoriaId: z.string().optional(),
   precioVenta: z.number().min(0, 'El precio de venta debe ser mayor o igual a 0').optional(),
   tipoMovimiento: z.enum(['COMPRA', 'VENTA', 'AJUSTE']),
-  cantidad: z.number().int().min(1, 'La cantidad debe ser mayor a 0'),
+  // Decimales solo para productos a granel (el servidor lo valida)
+  cantidad: z.number().positive('La cantidad debe ser mayor a 0'),
   precioUnitario: z.number().min(0, 'El precio debe ser mayor o igual a 0'),
   distribuidorId: z.string().optional(),
 }).refine((data) => data.productoId || data.nuevoProducto, {
@@ -197,7 +187,7 @@ export default function Movimientos() {
     const search = productoSearch.toLowerCase();
     return productos.filter(p => 
       p.nombre.toLowerCase().includes(search) || 
-      p.codigo?.toLowerCase().includes(search)
+      p.codigoBarras?.toLowerCase().includes(search)
     );
   }, [productos, productoSearch]);
 
@@ -301,7 +291,7 @@ export default function Movimientos() {
     } catch (error: any) {
       toast({
         title: 'Error',
-        description: error.response?.data?.error || 'Error al registrar el movimiento',
+        description: mensajeError(error, 'Error al registrar el movimiento'),
         variant: 'destructive',
       });
     }
@@ -319,13 +309,7 @@ export default function Movimientos() {
     {
       accessorKey: 'fecha',
       header: ({ column }) => (
-        <Button
-          variant="ghost"
-          onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
-        >
-          Fecha
-          <ArrowUpDown className="ml-2 h-4 w-4" />
-        </Button>
+        <button type="button" className="-ml-1 inline-flex items-center gap-1 rounded px-1 uppercase hover:text-foreground" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}>Fecha<ArrowUpDown className="h-3 w-3" /></button>
       ),
       cell: ({ row }) => {
         const fecha = row.getValue('fecha') as string;
@@ -359,7 +343,7 @@ export default function Movimientos() {
         <div>
           <p className="font-medium">{row.original.producto?.nombre}</p>
           <p className="text-xs text-muted-foreground font-mono">
-            {row.original.producto?.codigo}
+            {row.original.producto?.codigoBarras}
           </p>
         </div>
       ),
@@ -367,39 +351,28 @@ export default function Movimientos() {
     {
       accessorKey: 'cantidad',
       header: ({ column }) => (
-        <Button
-          variant="ghost"
-          onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
-        >
-          Cantidad
-          <ArrowUpDown className="ml-2 h-4 w-4" />
-        </Button>
+        <button type="button" className="-ml-1 inline-flex items-center gap-1 rounded px-1 uppercase hover:text-foreground" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}>Cantidad<ArrowUpDown className="h-3 w-3" /></button>
       ),
       cell: ({ row }) => {
         const tipo = row.original.tipoMovimiento;
         const cantidad = row.getValue('cantidad') as number;
         const isNegative = tipo === 'VENTA';
         return (
-          <span className={cn('font-medium', isNegative ? 'text-red-600' : 'text-green-600')}>
-            {isNegative ? '-' : '+'}{cantidad}
+          <span className={cn('font-medium tabular-nums', isNegative ? 'text-red-700' : 'text-primary-strong')}>
+            {isNegative ? '−' : '+'}{Math.abs(cantidad).toLocaleString('es-CO', { maximumFractionDigits: 3 })}
           </span>
         );
       },
     },
     {
       accessorKey: 'precioUnitario',
-      header: 'Precio Unit.',
-      cell: ({ row }) => formatCurrency(Number(row.getValue('precioUnitario'))),
+      header: () => <Derecha>Precio unit.</Derecha>,
+      cell: ({ row }) => <Derecha>{formatCurrency(Number(row.getValue('precioUnitario')))}</Derecha>,
     },
     {
       accessorKey: 'total',
-      header: 'Total',
-      cell: ({ row }) => formatCurrency(Number(row.getValue('total'))),
-    },
-    {
-      accessorKey: 'referencia',
-      header: 'Referencia',
-      cell: ({ row }) => row.getValue('referencia') || '-',
+      header: () => <Derecha>Total</Derecha>,
+      cell: ({ row }) => <Derecha><span className="font-medium">{formatCurrency(Number(row.getValue('total')))}</span></Derecha>,
     },
     {
       accessorKey: 'usuario',
@@ -438,173 +411,56 @@ export default function Movimientos() {
   }
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight">Movimientos</h1>
-          <p className="text-sm text-muted-foreground">
-            Entradas, salidas y ajustes de inventario
-          </p>
-        </div>
-        <Button onClick={openCreateModal} className="w-full sm:w-auto">
-          <Plus className="mr-2 h-4 w-4" />
-          Nuevo Movimiento
-        </Button>
-      </div>
+    <div>
+      <PageHeader
+        titulo="Movimientos"
+        descripcion="Historial de compras, ventas y ajustes de inventario"
+        acciones={
+          <Button onClick={openCreateModal}>
+            <Plus className="mr-2 h-4 w-4" />
+            Nuevo movimiento
+          </Button>
+        }
+      />
 
-      {/* Filters */}
-      <Card>
-        <CardHeader className="p-3 sm:p-6">
-          <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
-            <Filter className="h-4 w-4" />
-            Filtros
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-3 sm:p-6 pt-0">
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-end gap-3 sm:gap-4">
-            <div className="col-span-2 sm:w-48">
-              <Label className="text-xs sm:text-sm">Tipo de Movimiento</Label>
-              <Select
-                value={tipoFilter}
-                onValueChange={(value) => setTipoFilter(value as TipoMovimiento | 'all')}
-              >
-                <SelectTrigger className="mt-1 text-sm">
+      <TablaDatos
+        table={table}
+        total={filteredMovimientos.length}
+        unidad="movimientos"
+        vacio="No se encontraron movimientos."
+        barra={
+          <>
+            <Buscador valor={globalFilter ?? ''} onCambio={setGlobalFilter} placeholder="Buscar producto o usuario..." />
+            <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+              <Select value={tipoFilter} onValueChange={(value) => setTipoFilter(value as TipoMovimiento | 'all')}>
+                <SelectTrigger className="h-9 w-40 text-sm" aria-label="Tipo de movimiento">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Todos</SelectItem>
-                  <SelectItem value="ENTRADA">Entrada</SelectItem>
-                  <SelectItem value="SALIDA">Salida</SelectItem>
-                  <SelectItem value="AJUSTE">Ajuste</SelectItem>
-                  <SelectItem value="DEVOLUCION">Devolución</SelectItem>
+                  <SelectItem value="all">Todos los tipos</SelectItem>
+                  <SelectItem value="COMPRA">Compras</SelectItem>
+                  <SelectItem value="VENTA">Ventas</SelectItem>
+                  <SelectItem value="AJUSTE">Ajustes</SelectItem>
                 </SelectContent>
               </Select>
+              <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                Desde
+                <Input type="date" value={dateFilter.from} onChange={(e) => setDateFilter((prev) => ({ ...prev, from: e.target.value }))} className="h-9 w-40 text-sm" />
+              </label>
+              <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                Hasta
+                <Input type="date" value={dateFilter.to} onChange={(e) => setDateFilter((prev) => ({ ...prev, to: e.target.value }))} className="h-9 w-40 text-sm" />
+              </label>
+              {hasActiveFilters && (
+                <Button variant="ghost" size="sm" onClick={clearFilters}>
+                  <X className="mr-1 h-3.5 w-3.5" />
+                  Limpiar
+                </Button>
+              )}
             </div>
-            <div className="w-full sm:w-40">
-              <Label className="text-xs sm:text-sm">Desde</Label>
-              <Input
-                type="date"
-                value={dateFilter.from}
-                onChange={(e) => setDateFilter((prev) => ({ ...prev, from: e.target.value }))}
-                className="mt-1 text-sm"
-              />
-            </div>
-            <div className="w-full sm:w-40">
-              <Label className="text-xs sm:text-sm">Hasta</Label>
-              <Input
-                type="date"
-                value={dateFilter.to}
-                onChange={(e) => setDateFilter((prev) => ({ ...prev, to: e.target.value }))}
-                className="mt-1 text-sm"
-              />
-            </div>
-            {hasActiveFilters && (
-              <Button variant="outline" size="sm" onClick={clearFilters} className="col-span-2 sm:col-span-1">
-                <X className="mr-1 h-3 w-3" />
-                Limpiar
-              </Button>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Table Card */}
-      <Card>
-        <CardHeader className="p-3 sm:p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
-              <ArrowLeftRight className="h-4 w-4 sm:h-5 sm:w-5" />
-              Historial
-            </CardTitle>
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder="Buscar..."
-                value={globalFilter ?? ''}
-                onChange={(e) => setGlobalFilter(e.target.value)}
-                className="pl-9 text-sm"
-              />
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="p-2 sm:p-6 pt-0">
-          <div className="rounded-md border overflow-x-auto">
-            <Table>
-              <TableHeader>
-                {table.getHeaderGroups().map((headerGroup) => (
-                  <TableRow key={headerGroup.id}>
-                    {headerGroup.headers.map((header) => (
-                      <TableHead key={header.id} className="whitespace-nowrap text-xs sm:text-sm">
-                        {header.isPlaceholder
-                          ? null
-                          : flexRender(
-                              header.column.columnDef.header,
-                              header.getContext()
-                            )}
-                      </TableHead>
-                    ))}
-                  </TableRow>
-                ))}
-              </TableHeader>
-              <TableBody>
-                {table.getRowModel().rows?.length ? (
-                  table.getRowModel().rows.map((row) => (
-                    <TableRow key={row.id}>
-                      {row.getVisibleCells().map((cell) => (
-                        <TableCell key={cell.id} className="text-xs sm:text-sm py-2 sm:py-4">
-                          {flexRender(
-                            cell.column.columnDef.cell,
-                            cell.getContext()
-                          )}
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  ))
-                ) : (
-                  <TableRow>
-                    <TableCell
-                      colSpan={columns.length}
-                      className="h-24 text-center"
-                    >
-                      No se encontraron movimientos.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
-          {/* Pagination */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-2 px-2 py-3 sm:py-4">
-            <p className="text-xs sm:text-sm text-muted-foreground">
-              {table.getRowModel().rows.length} de {filteredMovimientos.length}
-            </p>
-            <div className="flex items-center space-x-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => table.previousPage()}
-                disabled={!table.getCanPreviousPage()}
-                className="h-8 w-8 p-0"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-              <span className="text-xs sm:text-sm">
-                {table.getState().pagination.pageIndex + 1}/{table.getPageCount()}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => table.nextPage()}
-                disabled={!table.getCanNextPage()}
-                className="h-8 w-8 p-0"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+          </>
+        }
+      />
 
       {/* Create Modal */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
@@ -777,7 +633,8 @@ export default function Movimientos() {
                   <Input
                     id="cantidad"
                     type="number"
-                    min="1"
+                    min="0"
+                    step="any"
                     {...register('cantidad', { valueAsNumber: true })}
                   />
                   {errors.cantidad && (
