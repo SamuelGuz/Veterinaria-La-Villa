@@ -1,0 +1,27 @@
+{
+  "name": "veterinaria-la-villa-desktop",
+  "productName": "Veterinaria La Villa",
+  "version": "1.0.1",
+  "description": "Caja, inventario y tickets de Veterinaria La Villa (app de escritorio)",
+  "author": "Veterinaria La Villa",
+  "license": "MIT",
+  "private": true,
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "npm run build && electron .",
+    "test:e2e": "npm run build && playwright test",
+    "dist": "npm run build && electron-builder --win nsis"
+  },
+  "dependencies": {
+    "@prisma/client": "5.22.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/node": "^22.20.7",
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "typescript": "^5.9.3"
+  }
+}
