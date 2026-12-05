@@ -253,7 +253,16 @@ export const productosApi = {
 
   getByCodigo: (codigo: string) =>
     api.get<ApiResponse<Producto>>(`/productos/codigo/${encodeURIComponent(codigo)}`),
+
+  // Fijar la existencia real (el servidor registra la diferencia como ajuste)
+  ajustarExistencia: (id: number, data: { cantidad: number; motivo: MotivoAjuste; nota?: string | null }) =>
+    api.post<ApiResponse<{ id: number; nombre: string; stockAnterior: number; stockActual: number; diferencia: number }>>(
+      `/productos/${id}/existencia`,
+      data
+    ),
 };
+
+export type MotivoAjuste = 'CONTEO' | 'DANO_VENCIDO' | 'CORRECCION' | 'OTRO';
 
 // Ventas (caja)
 export const ventasApi = {

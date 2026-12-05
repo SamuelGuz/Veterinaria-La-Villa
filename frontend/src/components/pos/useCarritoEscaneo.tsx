@@ -9,6 +9,7 @@ import { useEnfoqueEscaner } from './useEnfoqueEscaner';
 import { CantidadDialog } from './CantidadDialog';
 import { ElegirProductoDialog } from './ElegirProductoDialog';
 import { CodigoDesconocidoDialog } from './CodigoDesconocidoDialog';
+import { AjustarExistenciaDialog } from '@/components/inventario/AjustarExistenciaDialog';
 
 /**
  * Todo lo que comparten la Caja y la Entrada de mercancía:
@@ -40,8 +41,9 @@ export function useCarritoEscaneo(modo: ModoPrecio, opciones: { dialogoExternoAb
   const [varios, setVarios] = useState<{ productos: ProductoCaja[]; busqueda: string; cantidad: number | null } | null>(null);
   const [desconocido, setDesconocido] = useState<{ codigo: string; cantidad: number | null } | null>(null);
   const [editando, setEditando] = useState<ProductoCaja | null>(null);
+  const [corrigiendo, setCorrigiendo] = useState<ProductoCaja | null>(null);
 
-  const hayDialogo = Boolean(granel || varios || desconocido || editando || opciones.dialogoExternoAbierto);
+  const hayDialogo = Boolean(granel || varios || desconocido || editando || corrigiendo || opciones.dialogoExternoAbierto);
 
   const agregarTexto = useCallback((t: string) => setEntrada((prev) => prev + t), []);
   useEnfoqueEscaner(inputRef, !hayDialogo, agregarTexto);
@@ -105,10 +107,29 @@ export function useCarritoEscaneo(modo: ModoPrecio, opciones: { dialogoExternoAb
     if (r) setEditando(r.producto);
   };
 
+  const corregirExistencia = (productoId: number) => {
+    const r = carrito.renglones.find((x) => x.producto.id === productoId);
+    if (r) setCorrigiendo(r.producto);
+  };
+
   const etiquetaPrecio = modo === 'venta' ? 'Precio' : 'Costo';
 
   const dialogos = (
     <>
+      <AjustarExistenciaDialog
+        producto={corrigiendo ? { id: corrigiendo.id, nombre: corrigiendo.nombre, stock: corrigiendo.stock, ventaGranel: corrigiendo.ventaGranel, unidadMedida: corrigiendo.unidadMedida } : null}
+        onCancelar={() => {
+          setCorrigiendo(null);
+          enfocar();
+        }}
+        onListo={(nueva) => {
+          toast({ title: 'Existencia actualizada', description: `${corrigiendo?.nombre}: ahora hay ${nueva}`, variant: 'success' });
+          setCorrigiendo(null);
+          // El catálogo recargado actualiza la existencia de los renglones de la venta
+          recargar();
+          enfocar();
+        }}
+      />
       <CantidadDialog
         producto={granel}
         etiquetaPrecio={etiquetaPrecio}
@@ -181,6 +202,7 @@ export function useCarritoEscaneo(modo: ModoPrecio, opciones: { dialogoExternoAb
     inputRef,
     hayDialogo,
     editarCantidad,
+    corregirExistencia,
     dialogos,
     cargando,
     error,

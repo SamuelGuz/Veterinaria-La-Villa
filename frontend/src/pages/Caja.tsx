@@ -30,6 +30,7 @@ export default function Caja() {
     inputRef,
     hayDialogo,
     editarCantidad,
+    corregirExistencia,
     dialogos,
     cargando,
     error,
@@ -161,7 +162,7 @@ export default function Caja() {
         {error && <p className="rounded-md border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-white">
           <div className="flex-1 overflow-y-auto">
-            <TablaCarrito carrito={carrito} dispatch={dispatch} modo="venta" onEditarCantidad={editarCantidad} />
+            <TablaCarrito carrito={carrito} dispatch={dispatch} modo="venta" onEditarCantidad={editarCantidad} onCorregirExistencia={corregirExistencia} />
           </div>
           <Atajos
             items={[

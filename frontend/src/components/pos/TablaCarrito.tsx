@@ -8,6 +8,8 @@ interface TablaCarritoProps {
   dispatch: Dispatch<AccionCarrito>;
   modo: 'venta' | 'compra';
   onEditarCantidad: (productoId: number) => void;
+  // Solo en la caja: corregir la existencia cuando no alcanza
+  onCorregirExistencia?: (productoId: number) => void;
 }
 
 // Botones que no roban el foco del campo de escaneo
@@ -16,7 +18,7 @@ const sinFoco = (e: React.MouseEvent) => e.preventDefault();
 const botonPaso =
   'flex h-9 w-9 items-center justify-center rounded-md border border-input bg-white text-foreground/80 hover:bg-muted';
 
-export function TablaCarrito({ carrito, dispatch, modo, onEditarCantidad }: TablaCarritoProps) {
+export function TablaCarrito({ carrito, dispatch, modo, onEditarCantidad, onCorregirExistencia }: TablaCarritoProps) {
   if (carrito.renglones.length === 0) {
     return (
       <div className="flex h-full min-h-[260px] flex-col items-center justify-center gap-2 px-6 text-center">
@@ -71,6 +73,16 @@ export function TablaCarrito({ carrito, dispatch, modo, onEditarCantidad }: Tabl
                 {sinStock && (
                   <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-red-700">
                     <AlertTriangle className="h-3.5 w-3.5" /> Solo hay {formatoCantidad(p.stock, p.ventaGranel)} {unidad}
+                    {onCorregirExistencia && (
+                      <button
+                        type="button"
+                        onMouseDown={sinFoco}
+                        onClick={(e) => { e.stopPropagation(); onCorregirExistencia(p.id); }}
+                        className="ml-2 rounded border border-red-300 bg-white px-1.5 py-0.5 font-medium text-red-700 hover:bg-red-50"
+                      >
+                        Corregir existencia
+                      </button>
+                    )}
                   </p>
                 )}
               </td>
