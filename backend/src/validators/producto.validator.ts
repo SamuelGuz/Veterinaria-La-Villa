@@ -54,6 +54,18 @@ export const createProductoSchema = z.object({
 
 export const updateProductoSchema = createProductoSchema.partial();
 
+// Fijar la existencia real de un producto (conteo, merma, corrección)
+export const motivoAjusteEnum = z.enum(['CONTEO', 'DANO_VENCIDO', 'CORRECCION', 'OTRO']);
+
+export const ajustarExistenciaSchema = z.object({
+  cantidad: z
+    .number({ required_error: 'Escribe cuántas unidades hay' })
+    .min(0, 'La existencia no puede ser negativa')
+    .max(1_000_000, 'La existencia es demasiado grande'),
+  motivo: motivoAjusteEnum.optional().default('CONTEO'),
+  nota: z.string().trim().max(200, 'La nota no puede exceder 200 caracteres').optional().nullable(),
+});
+
 export const queryProductosSchema = z.object({
   page: z.string().optional().transform(val => parseInt(val || '1', 10)),
   limit: z.string().optional().transform(val => parseInt(val || '10', 10)),
@@ -68,4 +80,5 @@ export const queryProductosSchema = z.object({
 // Tipos inferidos
 export type CreateProductoInput = z.infer<typeof createProductoSchema>;
 export type UpdateProductoInput = z.infer<typeof updateProductoSchema>;
+export type AjustarExistenciaInput = z.infer<typeof ajustarExistenciaSchema>;
 export type QueryProductosInput = z.infer<typeof queryProductosSchema>;

@@ -14,6 +14,7 @@ import {
 } from '@tanstack/react-table';
 import { productosApi, categoriasApi, mensajeError } from '@/lib/api';
 import { formatoCantidad, unidadCorta } from '@/components/pos/cart';
+import { AjustarExistenciaDialog, ProductoExistencia } from '@/components/inventario/AjustarExistenciaDialog';
 import { Producto, Categoria } from '@/lib/api';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -45,6 +46,7 @@ import {
   Plus,
   MoreHorizontal,
   Pencil,
+  PackageSearch,
   Trash2,
   Loader2,
   ArrowUpDown,
@@ -78,6 +80,7 @@ export default function Productos() {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [editingProducto, setEditingProducto] = useState<Producto | null>(null);
   const [deletingProducto, setDeletingProducto] = useState<Producto | null>(null);
+  const [ajustando, setAjustando] = useState<ProductoExistencia | null>(null);
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [globalFilter, setGlobalFilter] = useState('');
@@ -266,12 +269,28 @@ export default function Productos() {
         const cantidad = row.original.stockActual ?? row.original.inventarioActual?.cantidadActual ?? 0;
         const stockMinimo = row.original.stockMinimo;
         const isLow = cantidad <= stockMinimo;
+        // Tocar la existencia abre "Ajustar existencia"
         return (
           <Derecha>
-            <span className={isLow ? 'font-semibold text-red-700' : ''}>
+            <button
+              type="button"
+              data-testid={`existencia-${row.original.id}`}
+              title="Ajustar existencia"
+              onClick={() =>
+                setAjustando({
+                  id: Number(row.original.id),
+                  nombre: row.original.nombre,
+                  stock: Number(cantidad),
+                  ventaGranel: Boolean(row.original.ventaGranel),
+                  unidadMedida: row.original.unidadMedida,
+                })
+              }
+              className={`group -mr-2 inline-flex items-center gap-1.5 rounded-md px-2 py-1 tabular-nums hover:bg-accent hover:text-primary-strong ${isLow ? 'font-semibold text-red-700' : ''}`}
+            >
               {formatoCantidad(Number(cantidad), Boolean(row.original.ventaGranel))}
               {row.original.ventaGranel ? ` ${unidadCorta(row.original.unidadMedida)}` : ''}
-            </span>
+              <Pencil className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary-strong" />
+            </button>
           </Derecha>
         );
       },
@@ -313,6 +332,20 @@ export default function Productos() {
             <DropdownMenuItem onClick={() => openEditModal(row.original)}>
               <Pencil className="mr-2 h-4 w-4" />
               Editar
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() =>
+                setAjustando({
+                  id: Number(row.original.id),
+                  nombre: row.original.nombre,
+                  stock: Number(row.original.stockActual ?? row.original.inventarioActual?.cantidadActual ?? 0),
+                  ventaGranel: Boolean(row.original.ventaGranel),
+                  unidadMedida: row.original.unidadMedida,
+                })
+              }
+            >
+              <PackageSearch className="mr-2 h-4 w-4" />
+              Ajustar existencia
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
@@ -571,6 +604,16 @@ export default function Productos() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <AjustarExistenciaDialog
+        producto={ajustando}
+        onCancelar={() => setAjustando(null)}
+        onListo={(nueva) => {
+          toast({ title: 'Existencia actualizada', description: `${ajustando?.nombre}: ahora hay ${nueva}`, variant: 'success' });
+          setAjustando(null);
+          fetchData();
+        }}
+      />
 
       {/* Delete Confirmation Modal */}
       <Dialog open={isDeleteModalOpen} onOpenChange={setIsDeleteModalOpen}>
