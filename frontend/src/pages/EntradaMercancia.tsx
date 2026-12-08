@@ -11,6 +11,7 @@ import { TablaCarrito } from '@/components/pos/TablaCarrito';
 import { Atajos } from '@/components/pos/Atajos';
 import { useCarritoEscaneo } from '@/components/pos/useCarritoEscaneo';
 import { totalesCarrito, formatoCantidad } from '@/components/pos/cart';
+import { itemsDeEntrada } from '@/components/pos/empaque';
 
 export default function EntradaMercancia() {
   const { toast } = useToast();
@@ -52,11 +53,8 @@ export default function EntradaMercancia() {
       const res = await movimientosApi.createLote({
         distribuidorId: distribuidorId ? Number(distribuidorId) : null,
         factura: factura.trim() || null,
-        items: carrito.renglones.map((r) => ({
-          productoId: r.producto.id,
-          cantidad: r.cantidad,
-          precioUnitario: r.producto.precio,
-        })),
+        // Lo que viene en empaque se envía en unidades (o kilos) y a costo por unidad
+        items: itemsDeEntrada(carrito.renglones),
       });
       toast({
         title: 'Entrada registrada',

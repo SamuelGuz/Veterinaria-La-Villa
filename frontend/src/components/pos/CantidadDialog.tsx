@@ -25,7 +25,14 @@ export function CantidadDialog({ producto, valorInicial, etiquetaPrecio = 'Preci
 
   if (!producto) return null;
 
-  const unidad = producto.ventaGranel ? unidadCorta(producto.unidadMedida) : 'unidades';
+  // En la entrada de mercancía lo que viene en empaque se cuenta en cajas, bultos…
+  const empaques = producto.empaque ? `${producto.empaque.toLowerCase()}s` : null;
+  const unidad = producto.ventaGranel ? unidadCorta(producto.unidadMedida) : empaques ?? 'unidades';
+  const pregunta = producto.ventaGranel
+    ? `¿Cuántos ${unidad}?`
+    : producto.empaque
+      ? `¿Cuánt${producto.empaque === 'Caja' || producto.empaque === 'Bolsa' ? 'as' : 'os'} ${empaques}?`
+      : '¿Cuántas unidades?';
   const valor = leerNumero(texto);
   const error = errorDeCantidad(texto, producto.ventaGranel);
   const valida = texto.trim() !== '' && !error;
@@ -40,7 +47,7 @@ export function CantidadDialog({ producto, valorInicial, etiquetaPrecio = 'Preci
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-2xl">
             {producto.ventaGranel ? <Scale className="h-6 w-6 text-primary" /> : <Hash className="h-6 w-6 text-primary" />}
-            {producto.ventaGranel ? `¿Cuántos ${unidad}?` : '¿Cuántas unidades?'}
+            {pregunta}
           </DialogTitle>
           <DialogDescription className="text-lg font-semibold text-foreground">{producto.nombre}</DialogDescription>
         </DialogHeader>
@@ -68,7 +75,7 @@ export function CantidadDialog({ producto, valorInicial, etiquetaPrecio = 'Preci
           <div className="flex justify-between rounded-lg bg-muted/60 px-4 py-3 text-lg">
             <span>
               {etiquetaPrecio}: {formatCurrency(producto.precio)}
-              {producto.ventaGranel ? ` / ${unidad}` : ''}
+              {producto.ventaGranel ? ` / ${unidad}` : producto.empaque ? ` / ${producto.empaque.toLowerCase()}` : ''}
             </span>
             <span className="font-bold">{valida ? formatCurrency(redondearDinero(producto.precio * valor)) : '—'}</span>
           </div>

@@ -129,9 +129,12 @@ describe('problemasDeStock', () => {
 });
 
 describe('formato y búsqueda', () => {
-  it('cantidades por unidad sin decimales y a granel con 3 decimales', () => {
+  it('cantidades por unidad sin decimales y por kilo sin ceros de más (hasta 3 decimales)', () => {
     expect(formatoCantidad(3, false)).toBe('3');
-    expect(formatoCantidad(1.5, true)).toBe('1,500');
+    expect(formatoCantidad(1.5, true)).toBe('1,5');
+    expect(formatoCantidad(1.25, true)).toBe('1,25');
+    expect(formatoCantidad(0.125, true)).toBe('0,125');
+    expect(formatoCantidad(50, true)).toBe('50');
   });
 
   it('normaliza texto para buscar sin acentos ni mayúsculas', () => {
@@ -195,6 +198,13 @@ describe('actualizarProductos', () => {
     c = carritoReducer(c, { type: 'fijarPrecio', productoId: 1, precio: 22 });
     c = carritoReducer(c, { type: 'actualizarProductos', productos: [{ ...lata, stock: 50, precio: 20 }], conservarPrecio: true });
     expect(c.renglones[0].producto).toMatchObject({ stock: 50, precio: 22 });
+  });
+
+  it('en la entrada, un renglón conserva el empaque con el que se contó aunque el producto se edite', () => {
+    let c = carritoReducer(carritoVacio, { type: 'agregar', producto: lata, cantidad: 5 });
+    c = carritoReducer(c, { type: 'actualizarProductos', productos: [{ ...lata, empaque: 'Caja', porEmpaque: 24, precio: 48000 }], conservarPrecio: true });
+    expect(c.renglones[0].producto.empaque ?? null).toBeNull();
+    expect(c.renglones[0].producto.precio).toBe(lata.precio);
   });
 
   it('deja igual los renglones de productos que ya no están en el catálogo', () => {

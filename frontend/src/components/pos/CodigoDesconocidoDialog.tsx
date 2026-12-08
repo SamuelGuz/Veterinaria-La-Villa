@@ -5,8 +5,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { productosApi, movimientosApi, categoriasApi, mensajeError, Producto, Categoria } from '@/lib/api';
-import { formatCurrency, cn } from '@/lib/utils';
-import { normalizarTexto } from './cart';
+import { cn } from '@/lib/utils';
+import { CamposVentaCompra } from '@/components/productos/CamposVentaCompra';
+import { normalizarTexto, unidadCorta } from './cart';
+import { aCamposProducto, aPayloadProducto, errorCamposProducto, existenciaInicial } from './empaque';
 
 interface CodigoDesconocidoDialogProps {
   codigo: string | null;
@@ -21,8 +23,6 @@ type Paso = 'elegir' | 'asignar' | 'crear';
 // Opción de la lista para escribir una categoría que todavía no existe
 const NUEVA_CATEGORIA = 'nueva';
 
-const leerNumero = (t: string) => Number(t.trim().replace(',', '.')) || 0;
-
 // Código escaneado que no existe: asignarlo a un producto o crear uno nuevo
 export function CodigoDesconocidoDialog({ codigo, productos, categorias, onListo, onCancelar }: CodigoDesconocidoDialogProps) {
   const [paso, setPaso] = useState<Paso>('elegir');
@@ -35,12 +35,10 @@ export function CodigoDesconocidoDialog({ codigo, productos, categorias, onListo
     nombre: '',
     categoriaId: '',
     nuevaCategoria: '',
-    precioVenta: '',
-    precioCompra: '',
-    ventaGranel: false,
-    unidadMedida: 'kg',
+    existenciaEmpaques: '',
     existencia: '',
   });
+  const [campos, setCampos] = useState(aCamposProducto());
 
   const resultados = useMemo(() => {
     const palabras = normalizarTexto(busqueda).split(/\s+/).filter(Boolean);
@@ -87,9 +85,11 @@ export function CodigoDesconocidoDialog({ codigo, productos, categorias, onListo
     const nombreCategoria = form.nuevaCategoria.trim();
     if (escribirCategoria && nombreCategoria.length < 2) return setError('Escribe el nombre de la categoría');
     if (!escribirCategoria && !form.categoriaId) return setError('Elige una categoría');
-    const existencia = leerNumero(form.existencia);
-    if (existencia < 0) return setError('La existencia no puede ser negativa');
-    if (!form.ventaGranel && !Number.isInteger(existencia)) return setError('La existencia debe ser un número entero');
+    const errorCampos = errorCamposProducto(campos);
+    if (errorCampos) return setError(errorCampos);
+    const existencia = existenciaInicial(campos, form.existenciaEmpaques, form.existencia);
+    if (typeof existencia === 'string') return setError(existencia);
+    const datos = aPayloadProducto(campos);
 
     setGuardando(true);
     setError(null);
@@ -98,10 +98,7 @@ export function CodigoDesconocidoDialog({ codigo, productos, categorias, onListo
       const res = await productosApi.create({
         nombre: form.nombre.trim(),
         categoriaId,
-        precioVenta: leerNumero(form.precioVenta),
-        precioCompra: leerNumero(form.precioCompra),
-        ventaGranel: form.ventaGranel,
-        unidadMedida: form.ventaGranel ? form.unidadMedida.trim() || 'kg' : 'unidades',
+        ...datos,
         codigoBarras: codigo,
         stockMinimo: 0,
       } as unknown as Partial<Producto>);
@@ -110,7 +107,7 @@ export function CodigoDesconocidoDialog({ codigo, productos, categorias, onListo
           productoId: Number(res.data.data!.id),
           tipoMovimiento: 'AJUSTE',
           cantidad: existencia,
-          precioUnitario: leerNumero(form.precioCompra),
+          precioUnitario: datos.precioCompra,
         });
       }
       await terminar();
@@ -123,7 +120,7 @@ export function CodigoDesconocidoDialog({ codigo, productos, categorias, onListo
 
   return (
     <Dialog open onOpenChange={(abierto) => !abierto && !guardando && onCancelar()}>
-      <DialogContent className="max-w-2xl" data-testid="codigo-desconocido-dialog">
+      <DialogContent className="max-h-[94vh] max-w-2xl overflow-y-auto" data-testid="codigo-desconocido-dialog">
         <DialogHeader>
           <DialogTitle className="text-2xl">Código no registrado</DialogTitle>
           <DialogDescription className="text-base">
@@ -220,38 +217,49 @@ export function CodigoDesconocidoDialog({ codigo, productos, categorias, onListo
                 <p className="text-sm text-muted-foreground">Todavía no hay categorías: escribe una y se crea al guardar.</p>
               )}
             </div>
-            <div className="space-y-1">
-              <Label>Precio de venta {form.ventaGranel ? `(por ${form.unidadMedida || 'kg'})` : ''}</Label>
-              <Input data-testid="nuevo-precio" inputMode="decimal" value={form.precioVenta} onChange={(e) => setForm({ ...form, precioVenta: e.target.value })} className="h-11 text-lg" />
+            <div className="sm:col-span-2">
+              <CamposVentaCompra valor={campos} onChange={setCampos} prefijo="nuevo-" />
             </div>
-            <div className="space-y-1">
-              <Label>Costo (precio de compra)</Label>
-              <Input inputMode="decimal" value={form.precioCompra} onChange={(e) => setForm({ ...form, precioCompra: e.target.value })} className="h-11 text-lg" />
-            </div>
-            <label className="flex items-center gap-2 text-base sm:col-span-2">
-              <input
-                type="checkbox"
-                className="h-5 w-5"
-                checked={form.ventaGranel}
-                onChange={(e) => setForm({ ...form, ventaGranel: e.target.checked })}
-              />
-              Se vende a granel (por peso)
-              {form.ventaGranel && (
-                <Input
-                  value={form.unidadMedida}
-                  onChange={(e) => setForm({ ...form, unidadMedida: e.target.value })}
-                  className="ml-2 h-9 w-24"
-                  aria-label="Unidad"
-                />
-              )}
-            </label>
             <div className="space-y-1 sm:col-span-2">
               <Label>Existencia actual (lo que hay en el anaquel)</Label>
-              <Input data-testid="nuevo-existencia" inputMode="decimal" value={form.existencia} onChange={(e) => setForm({ ...form, existencia: e.target.value })} className="h-11 text-lg" placeholder="0" />
+              {campos.empaque ? (
+                <div className="flex flex-wrap items-center gap-2 text-base">
+                  <span>Tienes</span>
+                  <Input
+                    data-testid="nuevo-existencia-empaques"
+                    aria-label="Empaques completos"
+                    inputMode="numeric"
+                    value={form.existenciaEmpaques}
+                    onChange={(e) => setForm({ ...form, existenciaEmpaques: e.target.value })}
+                    className="h-11 w-20 text-lg"
+                    placeholder="0"
+                  />
+                  <span>{campos.empaque.toLowerCase()}s y</span>
+                  <Input
+                    data-testid="nuevo-existencia"
+                    aria-label="Sueltas"
+                    inputMode="decimal"
+                    value={form.existencia}
+                    onChange={(e) => setForm({ ...form, existencia: e.target.value })}
+                    className="h-11 w-24 text-lg"
+                    placeholder="0"
+                  />
+                  <span>{campos.porKilo ? `${unidadCorta(campos.unidadPeso)} sueltos` : 'sueltas'}</span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 text-base">
+                  <Input
+                    data-testid="nuevo-existencia"
+                    inputMode="decimal"
+                    value={form.existencia}
+                    onChange={(e) => setForm({ ...form, existencia: e.target.value })}
+                    className="h-11 w-32 text-lg"
+                    placeholder="0"
+                  />
+                  <span>{campos.porKilo ? unidadCorta(campos.unidadPeso) : 'unidades'}</span>
+                </div>
+              )}
             </div>
-            {form.precioVenta && (
-              <p className="text-sm text-muted-foreground sm:col-span-2">Precio en el ticket: {formatCurrency(leerNumero(form.precioVenta))}</p>
-            )}
           </div>
         )}
 

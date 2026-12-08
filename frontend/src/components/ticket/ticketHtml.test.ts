@@ -6,7 +6,7 @@ const cop = (texto: string) => texto.replace(/\$ /g, '$ ');
 
 const config: ConfigTicket = {
   nombreNegocio: 'Veterinaria La Villa',
-  direccion: 'Calle 38 # 30-15, Barzal',
+  direccion: 'CL 4 #5-32 Cincelada - Coromoro',
   telefono: '310 555 1234',
   nit: null,
   mensajePie: '¡Gracias por su compra!',
@@ -41,7 +41,7 @@ describe('generarTicketHtml', () => {
   it('incluye datos del negocio, folio y quién atendió', () => {
     const html = generarTicketHtml({ venta, config, logoPorDefecto: LOGO });
     expect(html).toContain('Veterinaria La Villa');
-    expect(html).toContain('Calle 38 # 30-15, Barzal');
+    expect(html).toContain('CL 4 #5-32 Cincelada - Coromoro');
     expect(html).toContain('310 555 1234');
     expect(html).toContain('000042');
     expect(html).toContain('Carlos Cajero');
@@ -54,7 +54,7 @@ describe('generarTicketHtml', () => {
 
   it('encabezado ordenado: nombre, NIT, dirección y teléfono', () => {
     const html = generarTicketHtml({ venta, config: { ...config, nit: '900.123.456-7' }, logoPorDefecto: LOGO });
-    const posiciones = ['Veterinaria La Villa', 'NIT: 900.123.456-7', 'Calle 38 # 30-15, Barzal', 'Tel: 310 555 1234'].map((t) => html.indexOf(t));
+    const posiciones = ['Veterinaria La Villa', 'NIT: 900.123.456-7', 'CL 4 #5-32 Cincelada - Coromoro', 'Tel: 310 555 1234'].map((t) => html.indexOf(t));
     expect(posiciones.every((p) => p > 0)).toBe(true);
     expect([...posiciones].sort((a, b) => a - b)).toEqual(posiciones);
   });
@@ -69,7 +69,7 @@ describe('generarTicketHtml', () => {
     const html = generarTicketHtml({ venta, config, logoPorDefecto: LOGO });
     expect(html).toContain(cop('2 x $ 18.500'));
     expect(html).toContain(cop('$ 37.000'));
-    expect(html).toContain(cop('1,500 kg x $ 9.800/kg'));
+    expect(html).toContain(cop('1,5 kg x $ 9.800/kg'));
     expect(html).toContain(cop('$ 14.700'));
   });
 
@@ -79,7 +79,7 @@ describe('generarTicketHtml', () => {
       config,
       logoPorDefecto: LOGO,
     });
-    expect(html).toContain(cop('1,500 kg x $ 9.800/kg'));
+    expect(html).toContain(cop('1,5 kg x $ 9.800/kg'));
     expect(html).not.toContain('kilogramo');
   });
 

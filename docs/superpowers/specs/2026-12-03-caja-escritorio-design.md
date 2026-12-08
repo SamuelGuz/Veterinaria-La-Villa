@@ -16,7 +16,7 @@ Lo que pidió el usuario (decidido en la conversación):
 
 Consecuencias aceptadas de "todo local": el **bot de WhatsApp deja de funcionar** (necesita servidor público) y se oculta; los datos viven en **una sola PC** → los **respaldos automáticos** pasan a ser obligatorios.
 
-El negocio está en Villavicencio (Colombia): montos en **pesos colombianos** (sin centavos), NIT en lugar de RFC. El ticket es un **documento de venta no fiscal** (no es factura electrónica DIAN) y lo dice al pie.
+El negocio (Agroveterinaria La Villa) está en Cincelada - Coromoro (Colombia): montos en **pesos colombianos** (sin centavos), NIT en lugar de RFC. El ticket es un **documento de venta no fiscal** (no es factura electrónica DIAN) y lo dice al pie.
 
 Revisión posterior a la implementación: la interfaz se rediseñó para que no se vea "de plantilla". Tipografía IBM Plex incluida en el programa, superficies planas con borde fino, menú agrupado, franjas de cifras y tablas en una sola superficie. Se conservó la paleta verde.
 

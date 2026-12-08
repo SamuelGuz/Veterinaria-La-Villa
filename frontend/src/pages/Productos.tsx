@@ -14,6 +14,8 @@ import {
 } from '@tanstack/react-table';
 import { productosApi, categoriasApi, mensajeError } from '@/lib/api';
 import { formatoCantidad, unidadCorta } from '@/components/pos/cart';
+import { CamposProducto, aCamposProducto, aPayloadProducto, desgloseExistencia, empaqueDe, errorCamposProducto } from '@/components/pos/empaque';
+import { CamposVentaCompra } from '@/components/productos/CamposVentaCompra';
 import { AjustarExistenciaDialog, ProductoExistencia } from '@/components/inventario/AjustarExistenciaDialog';
 import { Producto, Categoria } from '@/lib/api';
 import { formatCurrency, formatDate } from '@/lib/utils';
@@ -60,13 +62,9 @@ import { TablaDatos, Buscador, Derecha } from '@/components/layout/TablaDatos';
 const productoSchema = z.object({
   nombre: z.string().min(1, 'El nombre es requerido'),
   codigoBarras: z.string().max(64, 'Máximo 64 caracteres').optional(),
-  ventaGranel: z.boolean(),
   descripcion: z.string().optional(),
   categoriaId: z.string().min(1, 'La categoría es requerida'),
-  precioCompra: z.number().min(0, 'El precio debe ser mayor o igual a 0'),
-  precioVenta: z.number().min(0, 'El precio debe ser mayor o igual a 0'),
   stockMinimo: z.number().int().min(0, 'El stock mínimo debe ser mayor o igual a 0'),
-  unidadMedida: z.string().optional(),
   activo: z.boolean(),
 });
 
@@ -81,6 +79,8 @@ export default function Productos() {
   const [editingProducto, setEditingProducto] = useState<Producto | null>(null);
   const [deletingProducto, setDeletingProducto] = useState<Producto | null>(null);
   const [ajustando, setAjustando] = useState<ProductoExistencia | null>(null);
+  // Cómo se vende y se compra, costo y precio (fuera de react-hook-form: son textos que se convierten al guardar)
+  const [campos, setCampos] = useState<CamposProducto>(aCamposProducto());
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [globalFilter, setGlobalFilter] = useState('');
@@ -97,11 +97,8 @@ export default function Productos() {
     resolver: zodResolver(productoSchema),
     defaultValues: {
       activo: true,
-      ventaGranel: false,
       codigoBarras: '',
       stockMinimo: 10,
-      precioCompra: 0,
-      precioVenta: 0,
     },
   });
 
@@ -133,15 +130,12 @@ export default function Productos() {
     reset({
       nombre: '',
       codigoBarras: '',
-      ventaGranel: false,
       descripcion: '',
       categoriaId: '',
-      precioCompra: 0,
-      precioVenta: 0,
       stockMinimo: 10,
-      unidadMedida: 'unidades',
       activo: true,
     });
+    setCampos(aCamposProducto());
     setIsModalOpen(true);
   };
 
@@ -150,15 +144,12 @@ export default function Productos() {
     reset({
       nombre: producto.nombre,
       codigoBarras: producto.codigoBarras ?? '',
-      ventaGranel: Boolean(producto.ventaGranel),
       descripcion: producto.descripcion || '',
       categoriaId: String(producto.categoriaId),
-      precioCompra: Number(producto.precioCompra),
-      precioVenta: Number(producto.precioVenta),
       stockMinimo: producto.stockMinimo,
-      unidadMedida: producto.unidadMedida || 'unidades',
       activo: producto.activo,
     });
+    setCampos(aCamposProducto(producto));
     setIsModalOpen(true);
   };
 
@@ -168,19 +159,21 @@ export default function Productos() {
   };
 
   const onSubmit = async (data: ProductoFormData) => {
+    const errorCampos = errorCamposProducto(campos);
+    if (errorCampos) {
+      toast({ title: 'Revisa el producto', description: errorCampos, variant: 'destructive' });
+      return;
+    }
     try {
       // Preparar datos para el backend (solo campos que acepta)
       const payload = {
         nombre: data.nombre,
         // Vacío = sin código de barras
         codigoBarras: data.codigoBarras?.trim() ?? '',
-        ventaGranel: data.ventaGranel,
         descripcion: data.descripcion || null,
         categoriaId: parseInt(data.categoriaId),
         stockMinimo: data.stockMinimo,
-        unidadMedida: data.unidadMedida || 'unidades',
-        precioCompra: data.precioCompra,
-        precioVenta: data.precioVenta,
+        ...aPayloadProducto(campos),
         activo: data.activo,
       };
       
@@ -269,6 +262,9 @@ export default function Productos() {
         const cantidad = row.original.stockActual ?? row.original.inventarioActual?.cantidadActual ?? 0;
         const stockMinimo = row.original.stockMinimo;
         const isLow = cantidad <= stockMinimo;
+        const porKilo = Boolean(row.original.ventaGranel);
+        const { empaque, porEmpaque } = empaqueDe(row.original);
+        const desglose = desgloseExistencia(Number(cantidad), empaque, porEmpaque, porKilo, row.original.unidadMedida);
         // Tocar la existencia abre "Ajustar existencia"
         return (
           <Derecha>
@@ -287,10 +283,15 @@ export default function Productos() {
               }
               className={`group -mr-2 inline-flex items-center gap-1.5 rounded-md px-2 py-1 tabular-nums hover:bg-accent hover:text-primary-strong ${isLow ? 'font-semibold text-red-700' : ''}`}
             >
-              {formatoCantidad(Number(cantidad), Boolean(row.original.ventaGranel))}
-              {row.original.ventaGranel ? ` ${unidadCorta(row.original.unidadMedida)}` : ''}
+              {formatoCantidad(Number(cantidad), porKilo)}{' '}
+              {porKilo ? unidadCorta(row.original.unidadMedida) : Number(cantidad) === 1 ? 'unidad' : 'unidades'}
               <Pencil className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary-strong" />
             </button>
+            {desglose && (
+              <p className="text-xs text-muted-foreground" data-testid={`desglose-${row.original.id}`}>
+                {desglose}
+              </p>
+            )}
           </Derecha>
         );
       },
@@ -499,87 +500,22 @@ export default function Productos() {
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="precioCompra">Precio Compra *</Label>
-                  <Input
-                    id="precioCompra"
-                    type="number"
-                    step="0.01"
-                    {...register('precioCompra', { valueAsNumber: true })}
-                  />
-                  {errors.precioCompra && (
-                    <p className="text-sm text-red-500">{errors.precioCompra.message}</p>
-                  )}
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="precioVenta">Precio Venta *</Label>
-                  <Input
-                    id="precioVenta"
-                    type="number"
-                    step="0.01"
-                    {...register('precioVenta', { valueAsNumber: true })}
-                  />
-                  {errors.precioVenta && (
-                    <p className="text-sm text-red-500">{errors.precioVenta.message}</p>
-                  )}
-                </div>
-              </div>
+              <CamposVentaCompra valor={campos} onChange={setCampos} prefijo="producto-" />
 
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="stockMinimo">Stock Mínimo *</Label>
-                  <Input
-                    id="stockMinimo"
-                    type="number"
-                    {...register('stockMinimo', { valueAsNumber: true })}
-                  />
-                  {errors.stockMinimo && (
-                    <p className="text-sm text-red-500">{errors.stockMinimo.message}</p>
-                  )}
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="unidadMedida">Unidad de Medida</Label>
-                  <Select
-                    value={watch('unidadMedida') || 'unidades'}
-                    onValueChange={(value) => setValue('unidadMedida', value)}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="unidades">Unidades</SelectItem>
-                      <SelectItem value="caja">Caja</SelectItem>
-                      <SelectItem value="paquete">Paquete</SelectItem>
-                      <SelectItem value="litro">Litro</SelectItem>
-                      <SelectItem value="kg">Kilogramo (kg)</SelectItem>
-                      <SelectItem value="kilogramo">Kilogramo</SelectItem>
-                      <SelectItem value="gramo">Gramo</SelectItem>
-                      <SelectItem value="mililitro">Mililitro</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <div className="flex items-start space-x-2 rounded-lg border p-3">
-                <input
-                  type="checkbox"
-                  id="ventaGranel"
-                  checked={watch('ventaGranel')}
-                  onChange={(e) => {
-                    setValue('ventaGranel', e.target.checked);
-                    if (e.target.checked && (watch('unidadMedida') || 'unidades') === 'unidades') {
-                      setValue('unidadMedida', 'kg');
-                    }
-                  }}
-                  className="mt-1 h-4 w-4 rounded border-gray-300"
+              <div className="space-y-2">
+                <Label htmlFor="stockMinimo">Stock mínimo *</Label>
+                <Input
+                  id="stockMinimo"
+                  type="number"
+                  className="w-40"
+                  {...register('stockMinimo', { valueAsNumber: true })}
                 />
-                <Label htmlFor="ventaGranel" className="leading-snug">
-                  Se vende a granel (por peso)
-                  <span className="block text-xs font-normal text-muted-foreground">
-                    En la caja pedirá los kilos al escanearlo. El precio de venta es por unidad de medida (ej. por kg).
-                  </span>
-                </Label>
+                <p className="text-xs text-muted-foreground">
+                  En {campos.porKilo ? 'kilos' : 'unidades'}: avisa cuando la existencia llegue a este número.
+                </p>
+                {errors.stockMinimo && (
+                  <p className="text-sm text-red-500">{errors.stockMinimo.message}</p>
+                )}
               </div>
 
               <div className="flex items-center space-x-2">

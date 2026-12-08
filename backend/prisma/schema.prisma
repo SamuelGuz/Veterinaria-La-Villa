@@ -78,8 +78,11 @@ model Producto {
   categoriaId  Int      @map("categoria_id")
   stockMinimo  Int      @default(0) @map("stock_minimo")
   unidadMedida String?  @default("unidades") @map("unidad_medida")
-  ventaGranel  Boolean  @default(false) @map("venta_granel") // true: se vende por peso/fracción (ej. kg)
-  precioCompra Decimal? @default(0) @map("precio_compra")
+  ventaGranel  Boolean  @default(false) @map("venta_granel") // true: se vende por kilo (se pesa en la báscula)
+  // Cómo se compra: Caja, Bulto, Paquete o Bolsa de N unidades (o kilos). null = suelto
+  empaque            String?
+  unidadesPorEmpaque Float    @default(1) @map("unidades_por_empaque")
+  precioCompra Decimal? @default(0) @map("precio_compra") // costo por unidad de venta (por unidad o por kilo)
   precioVenta  Decimal? @default(0) @map("precio_venta")
   activo       Boolean  @default(true)
   createdAt    DateTime @default(now()) @map("created_at")

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { productosApi, categoriasApi, Producto, Categoria } from '@/lib/api';
 import { ProductoCaja } from './cart';
+import { empaqueDe } from './empaque';
 
 export type ModoPrecio = 'venta' | 'compra';
 
 export function aProductoCaja(p: Producto, modo: ModoPrecio): ProductoCaja {
-  return {
+  const producto: ProductoCaja = {
     id: Number(p.id),
     nombre: p.nombre,
     codigoBarras: p.codigoBarras ?? null,
@@ -15,6 +16,12 @@ export function aProductoCaja(p: Producto, modo: ModoPrecio): ProductoCaja {
     stock: Number(p.stockActual ?? p.inventarioActual?.cantidadActual ?? 0),
     activo: p.activo,
   };
+  // En la entrada de mercancía lo que viene en empaque se cuenta en empaques enteros, al costo del empaque
+  const { empaque, porEmpaque } = empaqueDe(p);
+  if (modo === 'compra' && empaque) {
+    return { ...producto, empaque, porEmpaque, ventaGranel: false, precio: Math.round(producto.precio * porEmpaque) };
+  }
+  return producto;
 }
 
 // Catálogo completo en memoria para que cada escaneo sea instantáneo
