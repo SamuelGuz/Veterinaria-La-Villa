@@ -22,12 +22,15 @@ export function nuevoEntorno(): Entorno {
 }
 
 // Abre la app real. Con VLV_EXE se prueba el .exe instalado; si no, el build de desarrollo.
-export async function abrirApp(entorno: Entorno): Promise<{ app: ElectronApplication; page: Page }> {
+export async function abrirApp(entorno: Entorno, envExtra: Record<string, string> = {}): Promise<{ app: ElectronApplication; page: Page }> {
   const env = {
     ...process.env,
     VLV_DATA_DIR: entorno.dataDir,
     VLV_BACKUPS_DIR: entorno.backupsDir,
     VLV_PORT: entorno.puerto,
+    // Las pruebas nunca usan la impresora USB real (salvo que una prueba ponga la suya)
+    VLV_USB_IMPRESORAS: '[]',
+    ...envExtra,
   } as Record<string, string>;
   delete env.ELECTRON_RUN_AS_NODE;
 
