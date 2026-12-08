@@ -52,6 +52,13 @@ describe('generarTicketHtml', () => {
     expect(html).toContain('NIT: 900.123.456-7');
   });
 
+  it('encabezado ordenado: nombre, NIT, dirección y teléfono', () => {
+    const html = generarTicketHtml({ venta, config: { ...config, nit: '900.123.456-7' }, logoPorDefecto: LOGO });
+    const posiciones = ['Veterinaria La Villa', 'NIT: 900.123.456-7', 'Calle 38 # 30-15, Barzal', 'Tel: 310 555 1234'].map((t) => html.indexOf(t));
+    expect(posiciones.every((p) => p > 0)).toBe(true);
+    expect([...posiciones].sort((a, b) => a - b)).toEqual(posiciones);
+  });
+
   it('escapa el HTML de los nombres de producto', () => {
     const html = generarTicketHtml({ venta, config, logoPorDefecto: LOGO });
     expect(html).toContain('Shampoo &lt;Perro&gt; &amp; Gato');
@@ -105,6 +112,10 @@ describe('generarTicketHtml', () => {
     expect(generarTicketHtml({ venta, config: { ...config, tamanoLetra: 'NORMAL' }, logoPorDefecto: LOGO })).toContain('--escala: 1;');
     expect(generarTicketHtml({ venta, config, logoPorDefecto: LOGO })).toContain('--escala: 1.15;');
     expect(generarTicketHtml({ venta, config: { ...config, tamanoLetra: 'EXTRA' }, logoPorDefecto: LOGO })).toContain('--escala: 1.3;');
+  });
+
+  it('letra base 25% más pequeña que la original (11pt) para gastar menos papel', () => {
+    expect(generarTicketHtml({ venta, config, logoPorDefecto: LOGO })).toContain('font-size: calc(8.25pt * var(--escala));');
   });
 
   it('sin pagoCon (tarjeta) no muestra cambio', () => {
