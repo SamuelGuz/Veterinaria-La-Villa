@@ -1,6 +1,8 @@
 import prisma from '../config/database';
 import { CreateProductoInput, UpdateProductoInput, QueryProductosInput } from '../validators';
-import { NotFoundError, ConflictError } from '../middleware/errorHandler';
+import { NotFoundError, ConflictError, BadRequestError } from '../middleware/errorHandler';
+import { redondearCantidad } from '../utils/cantidades';
+import { AjustarExistenciaInput } from '../validators';
 import { Prisma } from '@prisma/client';
 
 // Tipo para producto con relaciones
@@ -230,6 +232,54 @@ export const updateProducto = async (id: number, data: UpdateProductoInput) => {
   });
 
   return producto;
+};
+
+const MOTIVOS_AJUSTE: Record<AjustarExistenciaInput['motivo'], string> = {
+  CONTEO: 'Conteo físico',
+  DANO_VENCIDO: 'Dañado o vencido',
+  CORRECCION: 'Corrección de un error',
+  OTRO: 'Otro motivo',
+};
+
+// Fijar la existencia real: el servidor calcula la diferencia y la registra como AJUSTE
+export const ajustarExistencia = async (id: number, data: AjustarExistenciaInput, usuarioId?: number) => {
+  return prisma.$transaction(async (tx) => {
+    const producto = await tx.producto.findUnique({ where: { id }, include: { inventarioActual: true } });
+    if (!producto) {
+      throw new NotFoundError('Producto no encontrado');
+    }
+
+    const nueva = redondearCantidad(data.cantidad);
+    if (!producto.ventaGranel && !Number.isInteger(nueva)) {
+      throw new BadRequestError(`"${producto.nombre}" se vende por unidad: la existencia debe ser un número entero`);
+    }
+    const anterior = redondearCantidad(producto.inventarioActual?.cantidadActual ?? 0);
+    const diferencia = redondearCantidad(nueva - anterior);
+    if (diferencia === 0) {
+      throw new BadRequestError(`La existencia de "${producto.nombre}" ya es ${anterior}`);
+    }
+
+    const precioUnitario = new Prisma.Decimal(producto.precioCompra ?? 0);
+    const notas = [`${MOTIVOS_AJUSTE[data.motivo]} (${anterior} → ${nueva})`, data.nota].filter(Boolean).join('. ');
+    await tx.movimientoInventario.create({
+      data: {
+        productoId: id,
+        tipoMovimiento: 'AJUSTE',
+        cantidad: diferencia,
+        precioUnitario,
+        total: precioUnitario.mul(diferencia).toDecimalPlaces(2),
+        notas,
+        usuarioId,
+      },
+    });
+    await tx.inventarioActual.upsert({
+      where: { productoId: id },
+      update: { cantidadActual: nueva },
+      create: { productoId: id, cantidadActual: nueva },
+    });
+
+    return { id, nombre: producto.nombre, stockAnterior: anterior, stockActual: nueva, diferencia };
+  });
 };
 
 // Eliminar producto (soft delete)

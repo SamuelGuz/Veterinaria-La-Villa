@@ -99,6 +99,26 @@ export const updateProducto = async (
   }
 };
 
+// Fijar la existencia real
+export const ajustarExistencia = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const result = await productoService.ajustarExistencia(id, req.body, req.user?.id);
+
+    res.status(200).json({
+      success: true,
+      message: 'Existencia actualizada',
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // Eliminar producto
 export const deleteProducto = async (
   req: Request,

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import * as productoController from '../controllers/producto.controller';
 import { authenticate } from '../middleware/auth';
 import { validateBody, validateQuery } from '../middleware/validate';
-import { createProductoSchema, updateProductoSchema, queryProductosSchema } from '../validators';
+import { createProductoSchema, updateProductoSchema, queryProductosSchema, ajustarExistenciaSchema } from '../validators';
 
 const router = Router();
 
@@ -16,6 +16,7 @@ router.get('/codigo/:codigo', productoController.getProductoByCodigo);
 router.get('/:id', productoController.getProductoById);
 router.post('/', validateBody(createProductoSchema), productoController.createProducto);
 router.put('/:id', validateBody(updateProductoSchema), productoController.updateProducto);
+router.post('/:id/existencia', validateBody(ajustarExistenciaSchema), productoController.ajustarExistencia);
 router.delete('/:id', productoController.deleteProducto);
 
 export default router;
