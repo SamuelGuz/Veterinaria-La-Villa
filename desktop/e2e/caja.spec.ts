@@ -246,7 +246,7 @@ test.describe.serial('Caja con escáner, tickets y respaldos (app de escritorio)
     expect(prueba.desborda).toEqual([]);
     expect(prueba.texto).toContain('TICKET DE PRUEBA');
     expect(prueba.texto).toContain('Calle 38 # 30-15, Barzal');
-    expect(prueba.texto).toContain('Tel. 310 555 1234');
+    expect(prueba.texto).toContain('Tel: 310 555 1234');
     expect(prueba.texto).toContain('NIT: 900.123.456-7');
 
     // Las ventas siguientes usan la nueva configuración

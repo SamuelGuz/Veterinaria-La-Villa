@@ -63,6 +63,9 @@ export default function Configuracion() {
   }
 
   const cambiar = <K extends keyof ConfiguracionDatos>(campo: K, valor: ConfiguracionDatos[K]) => setForm({ ...form, [campo]: valor });
+  // Sin impresora elegida, la app usa la térmica USB si hay una conectada (misma regla que el proceso principal)
+  const hayUsb = impresoras.some((i) => i.usb);
+  const usaUsb = form.impresora ? form.impresora.startsWith('usb:') : hayUsb;
 
   const guardar = async () => {
     setGuardando(true);
@@ -242,7 +245,7 @@ export default function Configuracion() {
                       onChange={(e) => cambiar('impresora', e.target.value || null)}
                       className="h-11 w-full rounded-md border border-input bg-background px-3 text-base"
                     >
-                      <option value="">Predeterminada de Windows</option>
+                      <option value="">{hayUsb ? 'Automática: térmica USB conectada' : 'Predeterminada de Windows'}</option>
                       {impresoras.map((i) => (
                         <option key={i.name} value={i.name}>
                           {i.displayName || i.name}
@@ -251,20 +254,26 @@ export default function Configuracion() {
                       ))}
                     </select>
                   </div>
-                  <label className="flex items-start gap-2 text-base">
-                    <input
-                      type="checkbox"
-                      className="mt-1 h-5 w-5"
-                      checked={form.impresionSilenciosa}
-                      onChange={(e) => cambiar('impresionSilenciosa', e.target.checked)}
-                    />
-                    <span>
-                      Imprimir directo, sin preguntar
-                      <span className="block text-sm text-muted-foreground">
-                        Si el ticket sale muy chico o en blanco, desactívalo para usar la ventana de impresión de Windows.
+                  {usaUsb ? (
+                    <p className="text-sm text-muted-foreground">
+                      Imprime directo por USB, sin driver ni ventanas. Si la tapa está abierta o falta papel, la caja te avisa.
+                    </p>
+                  ) : (
+                    <label className="flex items-start gap-2 text-base">
+                      <input
+                        type="checkbox"
+                        className="mt-1 h-5 w-5"
+                        checked={form.impresionSilenciosa}
+                        onChange={(e) => cambiar('impresionSilenciosa', e.target.checked)}
+                      />
+                      <span>
+                        Imprimir directo, sin preguntar
+                        <span className="block text-sm text-muted-foreground">
+                          Si el ticket sale muy chico o en blanco, desactívalo para usar la ventana de impresión de Windows.
+                        </span>
                       </span>
-                    </span>
-                  </label>
+                    </label>
+                  )}
                   <div className="flex items-center gap-3">
                     <Label htmlFor="copias">Copias por venta</Label>
                     <select

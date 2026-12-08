@@ -75,35 +75,37 @@ const ESTILOS = `
   body {
     width: 72mm;
     margin: 0 auto;
-    padding: 3mm 0 0;
+    padding: 1mm 0 0;
     color: #000;
     font-family: Arial, "Segoe UI", Helvetica, sans-serif;
     font-weight: 700;
-    font-size: calc(11pt * var(--escala));
+    /* 25% más pequeña que la primera versión (11pt): legible y gasta menos papel */
+    font-size: calc(8.25pt * var(--escala));
     line-height: 1.25;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
   .centro { text-align: center; }
-  .logo { display: block; margin: 0 auto 2mm; max-width: 44mm; max-height: 26mm; filter: grayscale(100%) contrast(1.6); }
-  .negocio { font-size: 1.9em; font-weight: 900; line-height: 1.1; margin-bottom: 1mm; overflow-wrap: anywhere; }
-  .dato { font-size: 0.95em; overflow-wrap: anywhere; }
-  .sep { border: 0; border-top: 2px dashed #000; margin: 2.5mm 0; }
-  .sep-grueso { border: 0; border-top: 3px solid #000; margin: 2.5mm 0; }
+  .logo { display: block; margin: 0 auto 1.5mm; max-width: 36mm; max-height: 20mm; filter: grayscale(100%) contrast(1.6); }
+  .negocio { font-size: 1.6em; font-weight: 900; line-height: 1.1; margin-bottom: 0.8mm; overflow-wrap: anywhere; }
+  .dato { font-size: 0.95em; line-height: 1.2; overflow-wrap: anywhere; }
+  .sep { border: 0; border-top: 2px dashed #000; margin: 1.8mm 0; }
+  .sep-grueso { border: 0; border-top: 3px solid #000; margin: 1.8mm 0; }
   .titulo { font-size: 1.2em; font-weight: 900; letter-spacing: 0.04em; }
   .prueba { font-size: 1.2em; font-weight: 900; border: 3px solid #000; padding: 1mm; margin: 2mm 0; }
   /* Si no cabe en una línea, el importe baja a la siguiente (nunca se corta) */
   .fila { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 2mm; }
   .fila > span:last-child { margin-left: auto; text-align: right; white-space: nowrap; }
-  .item { margin: 0 0 2.2mm; }
+  .item { margin: 0 0 1.6mm; }
   .item .nombre { font-size: 1.25em; font-weight: 900; line-height: 1.15; overflow-wrap: anywhere; }
   .item .detalle { font-size: 1.1em; }
   .total { font-size: 2.2em; font-weight: 900; line-height: 1.1; align-items: baseline; }
   .total .etiqueta { font-size: 0.6em; }
   .grande { font-size: 1.4em; font-weight: 900; }
-  .pie { margin-top: 3mm; font-size: 1.05em; overflow-wrap: anywhere; }
-  .legal { margin-top: 2mm; font-size: 0.85em; }
-  .fin { height: 14mm; }
+  .pie { margin-top: 1.5mm; font-size: 1.15em; font-weight: 900; overflow-wrap: anywhere; }
+  .legal { margin-top: 1mm; font-size: 0.78em; }
+  /* Margen antes del corte: la cuchilla ya deja su propio espacio */
+  .fin { height: 4mm; }
 `;
 
 export function generarTicketHtml(opciones: {
@@ -131,7 +133,8 @@ export function generarTicketHtml(opciones: {
     })
     .join('');
 
-  const lineasNegocio = [config.direccion, config.telefono ? `Tel. ${config.telefono}` : null, config.nit ? `NIT: ${config.nit}` : null]
+  // Orden habitual en Colombia: NIT, dirección y teléfono bajo el nombre
+  const lineasNegocio = [config.nit ? `NIT: ${config.nit}` : null, config.direccion, config.telefono ? `Tel: ${config.telefono}` : null]
     .filter((x): x is string => Boolean(x && x.trim()))
     .map((x) => `<div class="dato">${escapar(x)}</div>`)
     .join('');

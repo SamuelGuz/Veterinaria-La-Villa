@@ -48,4 +48,9 @@ const destinoPrisma = path.join(desktop, 'node_modules', '.prisma', 'client');
 fs.rmSync(destinoPrisma, { recursive: true, force: true });
 fs.cpSync(origenPrisma, destinoPrisma, { recursive: true });
 
+// 5) Ayudante de impresión USB directa. El compilador de C# viene con Windows (.NET Framework 4).
+const csc = path.join(process.env.WINDIR || 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
+if (!fs.existsSync(csc)) throw new Error(`No se encontró el compilador de C# en ${csc}`);
+correr(`"${csc}" /nologo /optimize+ /target:exe /out:dist\\vlv-usbprint.exe native\\vlv-usbprint.cs`, desktop);
+
 console.log('\n✔ Build de escritorio listo en desktop/dist');

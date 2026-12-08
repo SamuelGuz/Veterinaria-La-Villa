@@ -5,6 +5,8 @@ export interface Impresora {
   name: string;
   displayName: string;
   isDefault?: boolean;
+  /** Térmica conectada por USB a la que la app imprime directo, sin driver */
+  usb?: boolean;
 }
 
 export interface OpcionesImpresion {

@@ -7,6 +7,8 @@ import { obtenerRutas, leerConfigLocal, guardarConfigLocal, urlSqlite, Rutas, Co
 import { crearRespaldo, podarRespaldos, respaldoDeHoyHecho } from './respaldos';
 import { validarRespaldo, reemplazarBase } from './restauracion';
 import { imprimirTicket, OpcionesImpresion } from './impresion';
+import { imprimirPorUsb, listarImpresorasUsb } from './impresoraUsb';
+import { elegirDestinoUsb, PREFIJO_USB } from './usbSalida';
 
 type Backend = typeof import('./server');
 
@@ -169,24 +171,28 @@ function validarOrigen(evento: IpcMainInvokeEvent): void {
 }
 
 function registrarIpc(rutas: Rutas, config: ConfigLocal): void {
-  ipcMain.handle('vlv:imprimir-ticket', (evento, html: unknown, opciones: OpcionesImpresion) => {
+  ipcMain.handle('vlv:imprimir-ticket', async (evento, html: unknown, opciones: OpcionesImpresion) => {
     validarOrigen(evento);
     if (typeof html !== 'string' || html.length > 5_000_000) throw new Error('Ticket inválido');
+    const deviceName = typeof opciones?.deviceName === 'string' ? opciones.deviceName : null;
+    const copies = Number(opciones?.copies) || 1;
+    // Térmica USB: directo, sin driver ni ventana de Windows
+    const usb = elegirDestinoUsb(deviceName, await listarImpresorasUsb());
+    if (usb) return imprimirPorUsb(html, usb, copies);
     return imprimirTicket(
       html,
-      {
-        silent: Boolean(opciones?.silent),
-        deviceName: typeof opciones?.deviceName === 'string' ? opciones.deviceName : null,
-        copies: Number(opciones?.copies) || 1,
-      },
+      { silent: Boolean(opciones?.silent), deviceName, copies },
       BrowserWindow.fromWebContents(evento.sender) ?? undefined
     );
   });
 
   ipcMain.handle('vlv:listar-impresoras', async (evento) => {
     validarOrigen(evento);
-    const impresoras = await evento.sender.getPrintersAsync();
-    return impresoras.map((i) => ({ name: i.name, displayName: i.displayName || i.name }));
+    const [usb, windows] = await Promise.all([listarImpresorasUsb(), evento.sender.getPrintersAsync()]);
+    return [
+      ...usb.map((u) => ({ name: PREFIJO_USB + u.ruta, displayName: `${u.nombre} (USB directo)`, usb: true })),
+      ...windows.map((i) => ({ name: i.name, displayName: i.displayName || i.name })),
+    ];
   });
 
   ipcMain.handle('vlv:respaldar', async (evento) => {

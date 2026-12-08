@@ -21,8 +21,11 @@ describe('configuración del ticket', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.data).toMatchObject({
-      nombreNegocio: 'Veterinaria La Villa',
-      mensajePie: '¡Gracias por su compra!',
+      nombreNegocio: 'Agroveterinaria La Villa',
+      nit: '37548617-1',
+      direccion: 'CL 4 #5-32 Cincelada - Coromoro',
+      telefono: '315 323 0412',
+      mensajePie: 'Salud y bienestar animal',
       mostrarLogo: true,
       tamanoLetra: 'GRANDE',
       impresora: null,

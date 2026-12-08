@@ -21,6 +21,8 @@ files:
 # El motor de la base de datos es una librería nativa: va fuera del .asar
 asarUnpack:
   - node_modules/.prisma/client/*.node
+  # Ayudante de impresión USB: un .exe no se puede ejecutar desde dentro del .asar
+  - dist/vlv-usbprint.exe
 
 extraResources:
   - from: ../frontend/dist
