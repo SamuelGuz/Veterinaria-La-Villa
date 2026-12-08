@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { productosApi, movimientosApi, mensajeError, Producto, Categoria } from '@/lib/api';
+import { productosApi, movimientosApi, categoriasApi, mensajeError, Producto, Categoria } from '@/lib/api';
 import { formatCurrency, cn } from '@/lib/utils';
 import { normalizarTexto } from './cart';
 
@@ -18,6 +18,9 @@ interface CodigoDesconocidoDialogProps {
 
 type Paso = 'elegir' | 'asignar' | 'crear';
 
+// Opción de la lista para escribir una categoría que todavía no existe
+const NUEVA_CATEGORIA = 'nueva';
+
 const leerNumero = (t: string) => Number(t.trim().replace(',', '.')) || 0;
 
 // Código escaneado que no existe: asignarlo a un producto o crear uno nuevo
@@ -26,9 +29,12 @@ export function CodigoDesconocidoDialog({ codigo, productos, categorias, onListo
   const [busqueda, setBusqueda] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Categorías creadas desde aquí (si el producto falla y se reintenta, no se duplican)
+  const [creadas, setCreadas] = useState<Categoria[]>([]);
   const [form, setForm] = useState({
     nombre: '',
     categoriaId: '',
+    nuevaCategoria: '',
     precioVenta: '',
     precioCompra: '',
     ventaGranel: false,
@@ -45,6 +51,18 @@ export function CodigoDesconocidoDialog({ codigo, productos, categorias, onListo
   }, [productos, busqueda]);
 
   if (!codigo) return null;
+
+  // Sin categorías todavía, o con "+ Nueva categoría…" elegida, se escribe el nombre
+  const escribirCategoria = categorias.length === 0 || form.categoriaId === NUEVA_CATEGORIA;
+
+  // Si ya existe una con ese nombre (sin importar mayúsculas ni acentos) se usa esa
+  const categoriaPorNombre = async (nombre: string): Promise<number> => {
+    const existente = [...categorias, ...creadas].find((c) => normalizarTexto(c.nombre) === normalizarTexto(nombre));
+    if (existente) return Number(existente.id);
+    const res = await categoriasApi.create({ nombre });
+    setCreadas((previas) => [...previas, res.data.data!]);
+    return Number(res.data.data!.id);
+  };
 
   const terminar = async () => {
     const res = await productosApi.getByCodigo(codigo);
@@ -66,7 +84,9 @@ export function CodigoDesconocidoDialog({ codigo, productos, categorias, onListo
 
   const crear = async () => {
     if (form.nombre.trim().length < 2) return setError('Escribe el nombre del producto');
-    if (!form.categoriaId) return setError('Elige una categoría');
+    const nombreCategoria = form.nuevaCategoria.trim();
+    if (escribirCategoria && nombreCategoria.length < 2) return setError('Escribe el nombre de la categoría');
+    if (!escribirCategoria && !form.categoriaId) return setError('Elige una categoría');
     const existencia = leerNumero(form.existencia);
     if (existencia < 0) return setError('La existencia no puede ser negativa');
     if (!form.ventaGranel && !Number.isInteger(existencia)) return setError('La existencia debe ser un número entero');
@@ -74,9 +94,10 @@ export function CodigoDesconocidoDialog({ codigo, productos, categorias, onListo
     setGuardando(true);
     setError(null);
     try {
+      const categoriaId = escribirCategoria ? await categoriaPorNombre(nombreCategoria) : Number(form.categoriaId);
       const res = await productosApi.create({
         nombre: form.nombre.trim(),
-        categoriaId: Number(form.categoriaId),
+        categoriaId,
         precioVenta: leerNumero(form.precioVenta),
         precioCompra: leerNumero(form.precioCompra),
         ventaGranel: form.ventaGranel,
@@ -169,19 +190,35 @@ export function CodigoDesconocidoDialog({ codigo, productos, categorias, onListo
             </div>
             <div className="space-y-1 sm:col-span-2">
               <Label>Categoría *</Label>
-              <select
-                data-testid="nuevo-categoria"
-                value={form.categoriaId}
-                onChange={(e) => setForm({ ...form, categoriaId: e.target.value })}
-                className="h-11 w-full rounded-md border border-input bg-background px-3 text-base"
-              >
-                <option value="">Selecciona…</option>
-                {categorias.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nombre}
-                  </option>
-                ))}
-              </select>
+              {categorias.length > 0 && (
+                <select
+                  data-testid="nuevo-categoria"
+                  value={form.categoriaId}
+                  onChange={(e) => setForm({ ...form, categoriaId: e.target.value })}
+                  className="h-11 w-full rounded-md border border-input bg-background px-3 text-base"
+                >
+                  <option value="">Selecciona…</option>
+                  {categorias.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nombre}
+                    </option>
+                  ))}
+                  <option value={NUEVA_CATEGORIA}>+ Nueva categoría…</option>
+                </select>
+              )}
+              {escribirCategoria && (
+                <Input
+                  autoFocus={categorias.length > 0}
+                  data-testid="nuevo-categoria-nombre"
+                  value={form.nuevaCategoria}
+                  onChange={(e) => setForm({ ...form, nuevaCategoria: e.target.value })}
+                  placeholder="Ej.: Alimentos, Antipulgas, Accesorios"
+                  className="h-11 text-lg"
+                />
+              )}
+              {categorias.length === 0 && (
+                <p className="text-sm text-muted-foreground">Todavía no hay categorías: escribe una y se crea al guardar.</p>
+              )}
             </div>
             <div className="space-y-1">
               <Label>Precio de venta {form.ventaGranel ? `(por ${form.unidadMedida || 'kg'})` : ''}</Label>
