@@ -113,7 +113,9 @@ export function mensajeError(error: unknown, porDefecto = 'Ocurrió un error'): 
 export interface Producto {
   id: string;
   codigoBarras: string | null;
-  ventaGranel: boolean;
+  ventaGranel: boolean; // se vende por kilo
+  empaque?: string | null; // Caja, Bulto, Paquete o Bolsa (null = suelto)
+  unidadesPorEmpaque?: number;
   nombre: string;
   descripcion: string | null;
   categoriaId: string;

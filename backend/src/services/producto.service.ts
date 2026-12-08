@@ -153,9 +153,27 @@ export const getProductoByCodigo = async (codigo: string) => {
   };
 };
 
+// Empaque de compra: sin empaque vale 1; por unidad, entero de 2 o más; por kilo, cualquier cantidad > 0
+const normalizarEmpaque = (final: { empaque: string | null; unidadesPorEmpaque: number; ventaGranel: boolean }) => {
+  if (!final.empaque) return { empaque: null, unidadesPorEmpaque: 1 };
+  const nombre = final.empaque.toLowerCase();
+  if (!final.ventaGranel && (!Number.isInteger(final.unidadesPorEmpaque) || final.unidadesPorEmpaque < 2)) {
+    throw new BadRequestError(`Se vende por unidad: la ${nombre} debe traer 2 o más unidades enteras`);
+  }
+  if (final.ventaGranel && !(final.unidadesPorEmpaque > 0)) {
+    throw new BadRequestError(`Escribe cuántos kilos trae el ${nombre}`);
+  }
+  return { empaque: final.empaque, unidadesPorEmpaque: redondearCantidad(final.unidadesPorEmpaque) };
+};
+
 // Crear producto
 export const createProducto = async (data: CreateProductoInput) => {
   await verificarCodigoLibre(data.codigoBarras);
+  const empaque = normalizarEmpaque({
+    empaque: data.empaque ?? null,
+    unidadesPorEmpaque: data.unidadesPorEmpaque ?? 1,
+    ventaGranel: data.ventaGranel ?? false,
+  });
 
   // Verificar que la categoría existe
   const categoria = await prisma.categoria.findUnique({
@@ -178,6 +196,7 @@ export const createProducto = async (data: CreateProductoInput) => {
       precioCompra: data.precioCompra || 0,
       precioVenta: data.precioVenta || 0,
       ventaGranel: data.ventaGranel ?? false,
+      ...empaque,
       activo: data.activo ?? true,
       inventarioActual: {
         create: {
@@ -220,9 +239,19 @@ export const updateProducto = async (id: number, data: UpdateProductoInput) => {
     }
   }
 
+  // Se valida el empaque como quedaría guardado (lo enviado sobre lo que ya había)
+  const tocaEmpaque = data.empaque !== undefined || data.unidadesPorEmpaque !== undefined || data.ventaGranel !== undefined;
+  const empaque = tocaEmpaque
+    ? normalizarEmpaque({
+        empaque: data.empaque !== undefined ? data.empaque : existingProducto.empaque,
+        unidadesPorEmpaque: data.unidadesPorEmpaque ?? existingProducto.unidadesPorEmpaque,
+        ventaGranel: data.ventaGranel ?? existingProducto.ventaGranel,
+      })
+    : {};
+
   const producto = await prisma.producto.update({
     where: { id },
-    data,
+    data: { ...data, ...empaque },
     include: {
       categoria: {
         select: { id: true, nombre: true },

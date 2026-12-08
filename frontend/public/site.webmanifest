@@ -1,7 +1,7 @@
 {
-  "name": "Veterinaria La Villa",
-  "short_name": "Vet La Villa",
-  "description": "Clínica veterinaria en Villavicencio, Meta. Sistema de gestión de inventario.",
+  "name": "Agroveterinaria La Villa",
+  "short_name": "La Villa",
+  "description": "Agroveterinaria La Villa - Caja e inventario. Cincelada - Coromoro.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",

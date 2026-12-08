@@ -2,6 +2,7 @@ import { Dispatch } from 'react';
 import { Minus, Plus, Trash2, AlertTriangle, ScanBarcode } from 'lucide-react';
 import { formatCurrency, cn } from '@/lib/utils';
 import { AccionCarrito, Carrito, formatoCantidad, redondearCantidad, subtotalRenglon, unidadCorta } from './cart';
+import { leerPesos, textoEmpaques } from './empaque';
 
 interface TablaCarritoProps {
   carrito: Carrito;
@@ -48,6 +49,11 @@ export function TablaCarrito({ carrito, dispatch, modo, onEditarCantidad, onCorr
           const seleccionado = carrito.seleccionado === p.id;
           const sinStock = modo === 'venta' && r.cantidad > redondearCantidad(p.stock);
           const unidad = p.ventaGranel ? unidadCorta(p.unidadMedida) : '';
+          // Entrada de mercancía: "2 cajas" y debajo lo que suman en unidades o kilos
+          const enEmpaques = p.empaque && p.porEmpaque ? p.empaque : null;
+          const unidadesSumadas = enEmpaques
+            ? `${formatoCantidad(redondearCantidad(r.cantidad * (p.porEmpaque ?? 1)), true)} ${!p.unidadMedida || p.unidadMedida === 'unidades' ? 'und' : unidadCorta(p.unidadMedida)}`
+            : null;
           return (
             <tr
               key={p.id}
@@ -105,8 +111,11 @@ export function TablaCarrito({ carrito, dispatch, modo, onEditarCantidad, onCorr
                     className="min-w-[4rem] rounded-md px-2 py-1 text-center text-xl font-semibold tabular-nums hover:bg-muted"
                     title="Cambiar cantidad"
                   >
-                    {formatoCantidad(r.cantidad, p.ventaGranel)}
+                    {enEmpaques ? textoEmpaques(enEmpaques, r.cantidad) : formatoCantidad(r.cantidad, p.ventaGranel)}
                     {unidad && <span className="ml-1 text-sm font-medium text-muted-foreground">{unidad}</span>}
+                    {unidadesSumadas && (
+                      <span className="block text-xs font-medium text-muted-foreground">({unidadesSumadas})</span>
+                    )}
                   </button>
                   {!p.ventaGranel && (
                     <button
@@ -132,11 +141,12 @@ export function TablaCarrito({ carrito, dispatch, modo, onEditarCantidad, onCorr
                     aria-label={`Costo de ${p.nombre}`}
                     defaultValue={p.precio}
                     onClick={(e) => e.stopPropagation()}
-                    onBlur={(e) => dispatch({ type: 'fijarPrecio', productoId: p.id, precio: Number(e.target.value.replace(',', '.')) || 0 })}
+                    onBlur={(e) => dispatch({ type: 'fijarPrecio', productoId: p.id, precio: leerPesos(e.target.value) || 0 })}
                     onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
                     className="h-9 w-28 rounded-md border border-input bg-white px-2 text-right text-sm font-medium text-foreground tabular-nums outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                   />
                 )}
+                {modo === 'compra' && enEmpaques && <span className="block text-xs">por {enEmpaques.toLowerCase()}</span>}
               </td>
               <td className="px-3 py-3 text-right text-lg font-semibold tabular-nums">{formatCurrency(subtotalRenglon(r))}</td>
               <td className="py-3 pr-3">

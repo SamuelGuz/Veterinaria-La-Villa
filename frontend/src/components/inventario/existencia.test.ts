@@ -8,7 +8,7 @@ describe('textoDiferencia', () => {
   });
 
   it('a granel con decimales y unidad', () => {
-    expect(textoDiferencia(20, 12.5, true, 'kilogramo')).toBe('Se restarán 7,500 kg');
+    expect(textoDiferencia(20, 12.5, true, 'kilogramo')).toBe('Se restarán 7,5 kg');
   });
 
   it('sin diferencia', () => {

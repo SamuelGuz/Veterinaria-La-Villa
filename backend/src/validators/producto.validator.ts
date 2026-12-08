@@ -4,6 +4,8 @@ import { z } from 'zod';
 // VALIDADORES DE PRODUCTO
 // ============================================
 
+export const EMPAQUES = ['Caja', 'Bulto', 'Paquete', 'Bolsa'] as const;
+
 export const createProductoSchema = z.object({
   nombre: z
     .string({ required_error: 'El nombre es requerido' })
@@ -49,6 +51,16 @@ export const createProductoSchema = z.object({
     .optional()
     .default(0),
   ventaGranel: z.boolean().optional().default(false),
+  // Cómo se compra; null = suelto
+  empaque: z
+    .enum(EMPAQUES, { errorMap: () => ({ message: 'El empaque debe ser Caja, Bulto, Paquete o Bolsa' }) })
+    .nullable()
+    .optional(),
+  unidadesPorEmpaque: z
+    .number()
+    .positive('El empaque debe traer más de 0')
+    .max(100_000, 'El empaque es demasiado grande')
+    .optional(),
   activo: z.boolean().optional().default(true),
 });
 

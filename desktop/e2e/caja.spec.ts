@@ -54,6 +54,15 @@ test.describe.serial('Caja con escáner, tickets y respaldos (app de escritorio)
     expect(await page.evaluate(() => navigator.language)).toBe('es-419');
   });
 
+  test('la ventana lleva el nombre del negocio y en ninguna parte dice Villavicencio', async () => {
+    await expect(page).toHaveTitle('Agroveterinaria La Villa');
+    const manifiesto = await page.evaluate(async () => (await fetch('/site.webmanifest')).text());
+    for (const texto of [await page.content(), manifiesto]) {
+      expect(texto).not.toMatch(/villavicencio/i);
+      expect(texto).not.toMatch(/\bMeta\b/); // el departamento (las etiquetas <meta> van en minúscula)
+    }
+  });
+
   test('prepara catálogo de prueba (por la API local)', async () => {
     const cat = await api(page, 'POST', '/catalogo/categorias', { nombre: 'Alimentos y cuidado' });
     expect(cat.status).toBe(201);
@@ -90,7 +99,7 @@ test.describe.serial('Caja con escáner, tickets y respaldos (app de escritorio)
     await page.getByTestId('cantidad-input').fill('1.25');
     await page.screenshot({ path: path.join(RESULTADOS, 'pantalla-granel-kg.png') });
     await page.keyboard.press('Enter');
-    await expect(page.getByTestId(`cantidad-${ids[GRANEL]}`)).toHaveText('1,250kg');
+    await expect(page.getByTestId(`cantidad-${ids[GRANEL]}`)).toHaveText('1,25kg');
     await page.screenshot({ path: path.join(RESULTADOS, 'pantalla-caja-granel.png') });
 
     await expect(page.getByTestId('caja-total')).toHaveText('$ 61.850');
@@ -176,7 +185,7 @@ test.describe.serial('Caja con escáner, tickets y respaldos (app de escritorio)
     const medida = medidaPdfMm(ticket.pdf);
     expect(Math.round(medida.ancho)).toBe(80);
     expect(medida.alto).toBeGreaterThan(100);
-    for (const texto of ['000001', SHAMPOO, LATA, PREMIUM, 'Collar Reflectivo Mediano', cop('1,250 kg x $ 9.800/kg'), cop('$ 175.850'), cop('$ 200.000'), cop('$ 24.150'), 'Dra. Laura Méndez', 'no es una factura electrónica']) {
+    for (const texto of ['000001', SHAMPOO, LATA, PREMIUM, 'Collar Reflectivo Mediano', cop('1,25 kg x $ 9.800/kg'), cop('$ 175.850'), cop('$ 200.000'), cop('$ 24.150'), 'Dra. Laura Méndez', 'no es una factura electrónica']) {
       expect(ticket.texto).toContain(texto);
     }
   });
@@ -227,7 +236,7 @@ test.describe.serial('Caja con escáner, tickets y respaldos (app de escritorio)
 
   test('configuración: datos del ticket, letra extra grande y ticket de prueba', async () => {
     await page.getByRole('link', { name: 'Configuración' }).click();
-    await page.fill('#direccion', 'Calle 38 # 30-15, Barzal');
+    await page.fill('#direccion', 'CL 4 #5-32 Cincelada - Coromoro');
     await page.fill('#telefono', '310 555 1234');
     await page.fill('#nit', '900.123.456-7');
     await page.fill('#mensajePie', '¡Gracias! Cuidamos a tu mascota');
@@ -237,7 +246,7 @@ test.describe.serial('Caja con escáner, tickets y respaldos (app de escritorio)
 
     await page.screenshot({ path: path.join(RESULTADOS, 'pantalla-configuracion.png'), fullPage: true });
     const vista = page.frameLocator('[data-testid=vista-previa-ticket]');
-    await expect(vista.locator('body')).toContainText('Calle 38 # 30-15, Barzal');
+    await expect(vista.locator('body')).toContainText('CL 4 #5-32 Cincelada - Coromoro');
 
     await page.getByTestId('ticket-prueba').click();
     await expect.poll(async () => (await impresiones(app)).length).toBe(3);
@@ -245,7 +254,7 @@ test.describe.serial('Caja con escáner, tickets y respaldos (app de escritorio)
     guardarEvidencia('ticket-prueba-extra-grande', prueba);
     expect(prueba.desborda).toEqual([]);
     expect(prueba.texto).toContain('TICKET DE PRUEBA');
-    expect(prueba.texto).toContain('Calle 38 # 30-15, Barzal');
+    expect(prueba.texto).toContain('CL 4 #5-32 Cincelada - Coromoro');
     expect(prueba.texto).toContain('Tel: 310 555 1234');
     expect(prueba.texto).toContain('NIT: 900.123.456-7');
 

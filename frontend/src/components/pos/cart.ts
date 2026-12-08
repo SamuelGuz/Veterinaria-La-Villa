@@ -1,14 +1,18 @@
 // Lógica pura del carrito de la caja (sin React), probada en cart.test.ts
+import type { Empaque } from './empaque';
 
 export interface ProductoCaja {
   id: number;
   nombre: string;
   codigoBarras: string | null;
-  precio: number; // precio de venta (o costo en la entrada de mercancía)
+  precio: number; // precio de venta (o costo en la entrada de mercancía: el del empaque si lo tiene)
   ventaGranel: boolean;
   unidadMedida: string | null;
   stock: number;
   activo: boolean;
+  // Solo en la entrada de mercancía: la cantidad se cuenta en empaques de porEmpaque unidades
+  empaque?: Empaque | null;
+  porEmpaque?: number;
 }
 
 export interface RenglonCarrito {
@@ -83,7 +87,10 @@ export function carritoReducer(c: Carrito, accion: AccionCarrito): Carrito {
         renglones: c.renglones.map((r) => {
           const nuevo = porId.get(r.producto.id);
           if (!nuevo) return r;
-          return { ...r, producto: accion.conservarPrecio ? { ...nuevo, precio: r.producto.precio } : nuevo };
+          if (!accion.conservarPrecio) return { ...r, producto: nuevo };
+          // Entrada de mercancía: el renglón conserva su costo y el empaque con el que se contó
+          const { empaque, porEmpaque, precio, ventaGranel } = r.producto;
+          return { ...r, producto: { ...nuevo, precio, empaque, porEmpaque, ventaGranel } };
         }),
       };
     }
@@ -137,10 +144,10 @@ export function problemasDeStock(c: Carrito) {
     }));
 }
 
-// Formato de cantidades: enteros sin decimales, granel con hasta 3
+// Formato de cantidades: enteros sin decimales; por kilo hasta 3 decimales sin ceros de más (12,5)
 export function formatoCantidad(cantidad: number, granel: boolean): string {
   if (!granel) return String(Math.round(cantidad));
-  return cantidad.toLocaleString('es-CO', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+  return cantidad.toLocaleString('es-CO', { maximumFractionDigits: 3 });
 }
 
 // Búsqueda por nombre sin importar mayúsculas ni acentos
