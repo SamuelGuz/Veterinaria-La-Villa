@@ -35,7 +35,10 @@ test.describe.serial('Empaques: caja de 50, bulto de 40 kg', () => {
     await page.getByTestId('nuevo-nombre').fill('Avicur');
     await page.getByTestId('nuevo-categoria').selectOption({ label: 'Antiparasitarios' });
     await expect(page.getByTestId('nuevo-se-vende-unidad')).toHaveAttribute('aria-checked', 'true');
+    // En "Suelto" el costo es por unidad: se recuerda dónde elegir la caja
+    await expect(page.getByTestId('nuevo-pista-empaque')).toHaveText('¿Lo compras en caja? Elige «Caja» arriba y escribe aquí lo que te costó la caja.');
     await page.getByTestId('nuevo-empaque').selectOption('Caja');
+    await expect(page.getByTestId('nuevo-pista-empaque')).toHaveCount(0);
     await page.getByTestId('nuevo-por-empaque').fill('50');
     await page.getByTestId('nuevo-costo').fill('1.000');
     await expect(page.getByTestId('nuevo-costo-unidad')).toHaveText(cop('→ cada unidad te cuesta $ 20'));
@@ -117,6 +120,7 @@ test.describe.serial('Empaques: caja de 50, bulto de 40 kg', () => {
     await dialogo.getByText('Seleccionar categoría').click();
     await page.getByRole('option', { name: 'Antiparasitarios' }).click();
     await page.getByTestId('producto-se-vende-kilo').click();
+    await expect(page.getByTestId('producto-pista-empaque')).toHaveText('¿Lo compras en bulto? Elige «Bulto» arriba y escribe aquí lo que te costó el bulto.');
     await page.getByTestId('producto-empaque').selectOption('Bulto');
     await page.getByTestId('producto-por-empaque').fill('40');
     await page.getByTestId('producto-costo').fill('120000');

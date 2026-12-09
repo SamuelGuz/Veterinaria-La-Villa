@@ -54,6 +54,19 @@ test.describe.serial('Ajustar la existencia de un producto', () => {
     expect(ajuste.notas).toContain('Dañado o vencido');
   });
 
+  test('en Movimientos el ajuste que resta se ve en negativo y con su motivo', async () => {
+    await page.getByRole('link', { name: 'Movimientos' }).click();
+    const fila = page.getByRole('row', { name: /Ajuste/ }).filter({ hasText: ARENA });
+    await expect(fila).toContainText('−3');
+    await expect(fila).not.toContainText('+3');
+    await expect(fila).toContainText('Dañado o vencido (50 → 47)');
+
+    // El buscador encuentra por nombre de producto (la compra y el ajuste de la arena)
+    await page.getByPlaceholder('Buscar producto o usuario...').fill('arena');
+    await expect(page.locator('tbody tr')).toHaveCount(2);
+    await expect(page.locator('tbody')).not.toContainText(COLLAR);
+  });
+
   test('desde la Caja: si no alcanza la existencia, se corrige ahí mismo sin perder la venta', async () => {
     await page.getByRole('link', { name: 'Caja' }).click();
     await escanear(page, '3*7703000000028');

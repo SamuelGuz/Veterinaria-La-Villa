@@ -8,7 +8,6 @@ import {
   getCoreRowModel,
   getPaginationRowModel,
   getSortedRowModel,
-  getFilteredRowModel,
   ColumnDef,
   SortingState,
 } from '@tanstack/react-table';
@@ -47,6 +46,7 @@ import {
 import { useToast } from '@/components/ui/use-toast';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { TablaDatos, Buscador, Derecha } from '@/components/layout/TablaDatos';
+import { filtrarMovimientos } from '@/components/movimientos/filtro';
 
 
 type TipoMovimiento = 'COMPRA' | 'VENTA' | 'AJUSTE';
@@ -195,23 +195,11 @@ export default function Movimientos() {
     fetchData();
   }, []);
 
-  const filteredMovimientos = useMemo(() => {
-    return movimientos.filter((mov) => {
-      if (tipoFilter !== 'all' && mov.tipoMovimiento !== tipoFilter) return false;
-      if (dateFilter.from) {
-        const movDate = new Date(mov.fecha);
-        const fromDate = new Date(dateFilter.from);
-        if (movDate < fromDate) return false;
-      }
-      if (dateFilter.to) {
-        const movDate = new Date(mov.fecha);
-        const toDate = new Date(dateFilter.to);
-        toDate.setHours(23, 59, 59);
-        if (movDate > toDate) return false;
-      }
-      return true;
-    });
-  }, [movimientos, tipoFilter, dateFilter]);
+  // El buscador busca por producto, código, usuario, factura y motivo (la tabla sola no mira dentro del producto)
+  const filteredMovimientos = useMemo(
+    () => filtrarMovimientos(movimientos, { tipo: tipoFilter, desde: dateFilter.from, hasta: dateFilter.to, texto: globalFilter }),
+    [movimientos, tipoFilter, dateFilter, globalFilter]
+  );
 
   const openCreateModal = () => {
     reset({
@@ -345,6 +333,10 @@ export default function Movimientos() {
           <p className="text-xs text-muted-foreground font-mono">
             {row.original.producto?.codigoBarras}
           </p>
+          {/* Los ajustes guardan el motivo y la existencia anterior: "Conteo físico (3 → 5)" */}
+          {row.original.tipoMovimiento === 'AJUSTE' && row.original.notas && (
+            <p className="text-xs text-muted-foreground" data-testid={`notas-${row.original.id}`}>{row.original.notas}</p>
+          )}
         </div>
       ),
     },
@@ -356,7 +348,8 @@ export default function Movimientos() {
       cell: ({ row }) => {
         const tipo = row.original.tipoMovimiento;
         const cantidad = row.getValue('cantidad') as number;
-        const isNegative = tipo === 'VENTA';
+        // Las ventas restan; un ajuste resta cuando su cantidad es negativa
+        const isNegative = tipo === 'VENTA' || cantidad < 0;
         return (
           <span className={cn('font-medium tabular-nums', isNegative ? 'text-red-700' : 'text-primary-strong')}>
             {isNegative ? '−' : '+'}{Math.abs(cantidad).toLocaleString('es-CO', { maximumFractionDigits: 3 })}
@@ -386,14 +379,11 @@ export default function Movimientos() {
     columns,
     state: {
       sorting,
-      globalFilter,
     },
     onSortingChange: setSorting,
-    onGlobalFilterChange: setGlobalFilter,
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
     initialState: {
       pagination: {
         pageSize: 15,

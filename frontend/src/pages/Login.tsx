@@ -63,7 +63,7 @@ export default function Login() {
       <Card className="w-full max-w-sm">
         <CardHeader className="space-y-1 text-center p-4 sm:p-6">
           <img src={LogoImg} alt="" className="mx-auto mb-2 h-20 w-20 object-contain" />
-          <CardTitle className="text-xl font-semibold">Veterinaria La Villa</CardTitle>
+          <CardTitle className="text-xl font-semibold">Agroveterinaria La Villa</CardTitle>
           <CardDescription>Inicia sesión para abrir la caja</CardDescription>
         </CardHeader>
         <form onSubmit={handleSubmit(onSubmit)}>

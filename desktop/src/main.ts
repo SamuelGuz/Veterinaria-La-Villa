@@ -90,7 +90,7 @@ async function iniciar(): Promise<void> {
   config.ultimaVersion = app.getVersion();
   guardarConfigLocal(rutas.configFile, config);
 
-  servidor = await escuchar(rutas.frontendDir);
+  servidor = await escuchar(rutas.frontendDir, rutas.manualDir);
   origen = `http://127.0.0.1:${(servidor.address() as AddressInfo).port}`;
 
   registrarIpc(rutas, config);
@@ -102,9 +102,9 @@ async function iniciar(): Promise<void> {
   setInterval(respaldar, 60 * 60 * 1000);
 }
 
-async function escuchar(frontendDir: string): Promise<Server> {
+async function escuchar(frontendDir: string, manualDir: string): Promise<Server> {
   const { startServer } = backend!;
-  const opciones = { desktop: true, frontendDir, host: '127.0.0.1' };
+  const opciones = { desktop: true, frontendDir, manualDir, host: '127.0.0.1' };
   const puerto = process.env.VLV_PORT ? Number(process.env.VLV_PORT) : PUERTO_PREFERIDO;
   try {
     return await startServer(puerto, opciones);

@@ -22,11 +22,13 @@ export interface CreateAppOptions {
   desktop?: boolean;
   /** Carpeta con el build del frontend (index.html + assets). */
   frontendDir?: string;
+  /** Carpeta del manual de uso (páginas y videos), servida en /manual. */
+  manualDir?: string;
 }
 
 // Crear aplicación Express
 export function createApp(options: CreateAppOptions = {}): Application {
-  const { desktop = false, frontendDir } = options;
+  const { desktop = false, frontendDir, manualDir } = options;
   const app: Application = express();
 
   // Validar configuración
@@ -59,6 +61,11 @@ export function createApp(options: CreateAppOptions = {}): Application {
   if (desktop) {
     // Rutas API inexistentes: 404 en JSON (no el index.html del frontend)
     app.use('/api', notFoundHandler);
+
+    // Manual de uso: si falta un archivo (o todo el manual) es 404, no la pantalla de la caja
+    if (manualDir) {
+      app.use('/manual', express.static(manualDir, { index: 'index.html' }), notFoundHandler);
+    }
 
     if (frontendDir) {
       app.use(express.static(frontendDir, { index: 'index.html' }));
