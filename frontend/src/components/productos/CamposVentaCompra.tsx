@@ -108,6 +108,13 @@ export function CamposVentaCompra({ valor: c, onChange, prefijo = '' }: CamposVe
             placeholder="$"
             className="h-11 text-lg"
           />
+          {!c.empaque && (
+            <p className="text-sm text-muted-foreground" data-testid={`${prefijo}pista-empaque`}>
+              {c.porKilo
+                ? '¿Lo compras en bulto? Elige «Bulto» arriba y escribe aquí lo que te costó el bulto.'
+                : '¿Lo compras en caja? Elige «Caja» arriba y escribe aquí lo que te costó la caja.'}
+            </p>
+          )}
           {c.empaque && hayCosto && costoUnidad !== null && (
             <p className="text-sm text-muted-foreground" data-testid={`${prefijo}costo-unidad`}>
               → cada {unidad} te cuesta <span className="font-semibold text-foreground">{formatCurrency(costoUnidad)}</span>

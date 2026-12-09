@@ -29,6 +29,9 @@ extraResources:
     to: frontend
   - from: ../backend/prisma/migrations
     to: migrations
+  # Manual de uso con videos (se genera con: npm run manual)
+  - from: manual/salida/sitio
+    to: manual
 
 win:
   target: nsis

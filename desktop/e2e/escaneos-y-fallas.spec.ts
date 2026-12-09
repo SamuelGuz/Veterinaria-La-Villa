@@ -101,4 +101,43 @@ test.describe.serial('Escaneos fuera de lugar y fallas de impresora', () => {
     // (las capturas de impresión quedaron vacías porque la impresora "no respondió")
     expect(await impresiones(app)).toHaveLength(0);
   });
+
+  test('si la impresión falla, el aviso trae "Reimprimir ticket" y vuelve a imprimir esa venta', async () => {
+    // El aviso de error queda encima del botón de "Última venta": tiene que poder reimprimirse desde el aviso.
+    // Solo falla (una vez) el ticket del folio 3: la prueba anterior puede dejar un ticket en camino.
+    await app.evaluate(({ BrowserWindow }) => {
+      const g = globalThis as unknown as { __fallas: number; __reimpresiones: number };
+      g.__fallas = 0;
+      g.__reimpresiones = 0;
+      const temporal = new BrowserWindow({ show: false });
+      const proto = Object.getPrototypeOf(temporal.webContents);
+      temporal.destroy();
+      proto.print = function (
+        this: { executeJavaScript: (codigo: string) => Promise<string> },
+        _opciones: unknown,
+        callback: (ok: boolean, motivo: string) => void
+      ) {
+        void this.executeJavaScript('document.body.innerText').then((texto) => {
+          if (!texto.includes('000003')) return callback(true, '');
+          if (g.__fallas === 0) {
+            g.__fallas++;
+            return callback(false, 'Sin papel');
+          }
+          g.__reimpresiones++;
+          callback(true, '');
+        });
+      };
+    });
+    await escanear(page, '7502000000017');
+    await page.keyboard.press('F2');
+    await page.getByTestId('pago-con').fill('10000');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('ultima-venta')).toContainText('Folio #3');
+
+    const aviso = page.getByRole('region', { name: /Notifications/ }).locator('li').filter({ hasText: 'No se pudo imprimir el ticket' });
+    await expect(aviso).toContainText('#3');
+    await aviso.getByRole('button', { name: 'Reimprimir ticket' }).click();
+    await expect.poll(() => app.evaluate(() => (globalThis as unknown as { __reimpresiones: number }).__reimpresiones)).toBe(1);
+    await expect(aviso).toBeHidden();
+  });
 });

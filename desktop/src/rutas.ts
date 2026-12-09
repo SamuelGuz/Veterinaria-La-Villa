@@ -10,6 +10,8 @@ export interface Rutas {
   backupsDir: string;
   frontendDir: string;
   migrationsDir: string;
+  /** Manual de uso (páginas y videos). VLV_MANUAL_DIR permite usar otro en pruebas. */
+  manualDir: string;
 }
 
 // Dónde vive cada cosa. VLV_DATA_DIR / VLV_BACKUPS_DIR permiten aislar pruebas.
@@ -26,6 +28,9 @@ export function obtenerRutas(): Rutas {
     backupsDir,
     frontendDir: app.isPackaged ? path.join(recursos, 'frontend') : path.join(recursos, 'frontend', 'dist'),
     migrationsDir: app.isPackaged ? path.join(recursos, 'migrations') : path.join(recursos, 'backend', 'prisma', 'migrations'),
+    manualDir:
+      process.env.VLV_MANUAL_DIR ||
+      (app.isPackaged ? path.join(recursos, 'manual') : path.join(recursos, 'desktop', 'manual', 'salida', 'sitio')),
   };
 }
 

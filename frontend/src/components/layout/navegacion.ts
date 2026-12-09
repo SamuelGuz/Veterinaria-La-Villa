@@ -9,6 +9,7 @@ import {
   PackagePlus,
   Receipt,
   Settings,
+  HelpCircle,
   LucideIcon,
 } from 'lucide-react';
 import { esEscritorio } from '@/lib/desktop';
@@ -55,9 +56,13 @@ export const gruposMenu: GrupoMenu[] = [
 
 export const itemConfiguracion: ItemMenu = { titulo: 'Configuración', icono: Settings, ruta: '/configuracion' };
 
+// Manual de uso con videos
+export const itemAyuda: ItemMenu = { titulo: 'Ayuda', icono: HelpCircle, ruta: '/ayuda' };
+
 // Nombre de la sección actual para la barra superior
 export function grupoDeRuta(ruta: string): string {
   if (ruta.startsWith('/configuracion')) return 'Ajustes';
+  if (ruta.startsWith('/ayuda')) return 'Ayuda';
   if (ruta.startsWith('/inventario')) return 'Inventario';
   return gruposMenu.find((g) => g.items.some((i) => ruta.startsWith(i.ruta)))?.titulo ?? '';
 }

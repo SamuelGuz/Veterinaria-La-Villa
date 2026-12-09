@@ -19,6 +19,7 @@ const Movimientos = lazy(() => import('@/pages/Movimientos'));
 const Categorias = lazy(() => import('@/pages/Categorias'));
 const Distribuidores = lazy(() => import('@/pages/Distribuidores'));
 const NumerosAutorizados = lazy(() => import('@/pages/NumerosAutorizados'));
+const Ayuda = lazy(() => import('@/pages/Ayuda'));
 
 const Cargando = () => (
   <div className="flex min-h-[50vh] items-center justify-center">
@@ -71,6 +72,7 @@ function App() {
             <Route path="/movimientos" element={<Movimientos />} />
             <Route path="/categorias" element={<Categorias />} />
             <Route path="/distribuidores" element={<Distribuidores />} />
+            <Route path="/ayuda" element={<Ayuda />} />
             {/* El bot de WhatsApp necesita un servidor en internet: no existe en la app de escritorio */}
             {!esEscritorio() && <Route path="/whatsapp-numeros" element={<NumerosAutorizados />} />}
           </Route>

@@ -18,6 +18,8 @@ type ToasterToast = {
   description?: React.ReactNode
   action?: React.ReactNode
   variant?: "default" | "destructive" | "success"
+  /** Milisegundos antes de cerrarse solo (Radix usa 5000 si no se indica) */
+  duration?: number
 }
 
 const actionTypes = {

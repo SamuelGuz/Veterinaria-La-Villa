@@ -47,6 +47,32 @@ describe('createApp en modo escritorio', () => {
     expect(missing.body.success).toBe(false);
   });
 
+  it('sirve el manual de uso en /manual, con videos que se pueden adelantar', async () => {
+    const manualDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vlv manual '));
+    fs.writeFileSync(path.join(manualDir, 'index.html'), '<!doctype html><title>Manual de uso</title>');
+    fs.mkdirSync(path.join(manualDir, 'videos'));
+    fs.writeFileSync(path.join(manualDir, 'videos', 'cap.mp4'), Buffer.alloc(1000, 7));
+    const app = createApp({ desktop: true, frontendDir, manualDir });
+
+    const indice = await request(app).get('/manual/');
+    expect(indice.status).toBe(200);
+    expect(indice.text).toContain('<title>Manual de uso</title>');
+
+    const trozo = await request(app).get('/manual/videos/cap.mp4').set('Range', 'bytes=0-99');
+    expect(trozo.status).toBe(206);
+    expect(trozo.headers['content-length']).toBe('100');
+  });
+
+  it('si el manual no está, /manual da 404 (no la pantalla de la caja)', async () => {
+    const app = createApp({ desktop: true, frontendDir, manualDir: path.join(os.tmpdir(), 'vlv-no-existe-manual') });
+    const res = await request(app).get('/manual/index.html');
+    expect(res.status).toBe(404);
+    expect(res.text).not.toContain('<title>Caja</title>');
+    // La pantalla /ayuda de la app sigue siendo parte del frontend
+    const ayuda = await request(app).get('/ayuda');
+    expect(ayuda.text).toContain('<title>Caja</title>');
+  });
+
   it('no monta las rutas del bot de WhatsApp', async () => {
     const app = createApp({ desktop: true, frontendDir });
     const webhook = await request(app).post('/webhook/whatsapp').send({});

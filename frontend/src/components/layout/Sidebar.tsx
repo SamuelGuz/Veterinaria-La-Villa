@@ -4,7 +4,7 @@ import { PanelLeftClose, PanelLeftOpen, LogOut } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuthStore, useUIStore } from '@/store';
 import LogoImg from '../../../utils/Logo.png';
-import { gruposMenu, itemConfiguracion, ItemMenu } from './navegacion';
+import { gruposMenu, itemAyuda, itemConfiguracion, ItemMenu } from './navegacion';
 
 function EnlaceMenu({ item, activo, abierto }: { item: ItemMenu; activo: boolean; abierto: boolean }) {
   const Icono = item.icono;
@@ -80,6 +80,7 @@ export function Sidebar() {
 
         {/* Ajustes y sesión */}
         <div className="space-y-1 border-t px-2 py-3">
+          <EnlaceMenu item={itemAyuda} activo={activo(itemAyuda.ruta)} abierto={abierto} />
           <EnlaceMenu item={itemConfiguracion} activo={activo(itemConfiguracion.ruta)} abierto={abierto} />
           {abierto && user && (
             <div className="flex items-center justify-between gap-2 rounded-md px-3 py-2">
@@ -102,6 +103,9 @@ export function Sidebar() {
           )}
           <button
             onClick={toggleSidebar}
+            // Cerrado solo queda el dibujito: el nombre sirve al pasar el puntero y a los lectores de pantalla
+            aria-label={abierto ? undefined : 'Mostrar menú'}
+            title={abierto ? undefined : 'Mostrar menú'}
             className={cn(
               'hidden h-8 w-full items-center gap-2 rounded-md px-3 text-xs text-muted-foreground hover:bg-muted lg:flex',
               !abierto && 'justify-center px-0'

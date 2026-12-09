@@ -2,6 +2,7 @@ import { KeyboardEvent, useEffect, useState } from 'react';
 import { Loader2, Printer, ShoppingCart, XCircle, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
+import { ToastAction } from '@/components/ui/toast';
 import { ventasApi, mensajeError, Venta, MetodoPago } from '@/lib/api';
 import { imprimirTicket } from '@/lib/impresion';
 import { formatCurrency, cn } from '@/lib/utils';
@@ -69,8 +70,16 @@ export default function Caja() {
     if (!r.ok) {
       toast({
         title: 'No se pudo imprimir el ticket',
-        description: `La venta #${venta.id} sí quedó guardada. ${r.error ?? ''} Usa "Reimprimir".`,
+        description: `La venta #${venta.id} sí quedó guardada. ${r.error ?? ''}`,
         variant: 'destructive',
+        // El aviso tapa el botón de "Última venta" (y no se cierra mientras el puntero esté encima):
+        // trae su propio botón y dura más, para leerlo con calma
+        duration: 15_000,
+        action: (
+          <ToastAction altText="Reimprimir ticket" onClick={() => void reimprimir(venta)}>
+            Reimprimir ticket
+          </ToastAction>
+        ),
       });
     }
   };
@@ -102,10 +111,11 @@ export default function Caja() {
     void imprimir(venta);
   };
 
-  const reimprimir = async () => {
-    if (!ultimaVenta) return;
+  // La venta va explícita: el botón del aviso se crea al cobrar, antes de que ultimaVenta cambie
+  const reimprimir = async (venta: Venta | null = ultimaVenta) => {
+    if (!venta) return;
     setReimprimiendo(true);
-    await imprimir(ultimaVenta);
+    await imprimir(venta);
     setReimprimiendo(false);
     enfocar();
   };
@@ -237,7 +247,7 @@ export default function Caja() {
               )}
             </div>
             <div className="px-5 pb-4">
-              <Button variant="outline" className="w-full" onClick={reimprimir} disabled={reimprimiendo}>
+              <Button variant="outline" className="w-full" onClick={() => reimprimir()} disabled={reimprimiendo}>
                 {reimprimiendo ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Printer className="mr-2 h-4 w-4" />}
                 Reimprimir ticket
               </Button>
