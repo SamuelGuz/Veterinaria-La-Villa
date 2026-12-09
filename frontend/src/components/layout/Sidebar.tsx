@@ -56,7 +56,7 @@ export function Sidebar() {
           <img src={LogoImg} alt="" className="h-10 w-10 shrink-0 object-contain" />
           {abierto && (
             <div className="min-w-0 leading-tight">
-              <p className="truncate text-sm font-semibold">Veterinaria La Villa</p>
+              <p className="truncate text-sm font-semibold">Agroveterinaria La Villa</p>
               <p className="truncate text-xs text-muted-foreground">Caja e inventario</p>
             </div>
           )}
