@@ -15,6 +15,8 @@ export const ESCALA = 1.5;
 export interface Entorno {
   dataDir: string;
   backupsDir: string;
+  // Lo que se exporta queda aquí sin abrir el cuadro "Guardar como" de Windows
+  descargasDir: string;
   puerto: string;
 }
 
@@ -24,6 +26,7 @@ export function nuevoEntorno(): Entorno {
   return {
     dataDir: path.join(base, 'datos'),
     backupsDir: path.join(base, 'Respaldos'),
+    descargasDir: path.join(base, 'Descargas'),
     puerto: String(47800 + Math.floor(Math.random() * 150)),
   };
 }
@@ -41,7 +44,9 @@ export async function abrirParaGrabar(entorno: Entorno): Promise<{ app: Electron
     VLV_BACKUPS_DIR: entorno.backupsDir,
     VLV_PORT: entorno.puerto,
     VLV_USB_IMPRESORAS: '[]',
+    VLV_DESCARGAS_DIR: entorno.descargasDir,
   } as Record<string, string>;
+  fs.mkdirSync(entorno.descargasDir, { recursive: true });
   delete env.ELECTRON_RUN_AS_NODE;
 
   const app = await electron.launch({

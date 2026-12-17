@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useToast } from '@/components/ui/use-toast';
 import { Producto } from '@/lib/api';
 import { useCarritosStore } from '@/store/carritos.store';
-import { AccionCarrito, ProductoCaja } from './cart';
+import { AccionCarrito, ProductoCaja, interpretarEntrada } from './cart';
 import { resolverEntrada } from './resolverEntrada';
+import { sugerirProductos } from './sugerencias';
 import { aProductoCaja, ModoPrecio, useCatalogo } from './useCatalogo';
 import { useEnfoqueEscaner } from './useEnfoqueEscaner';
 import { CantidadDialog } from './CantidadDialog';
@@ -34,6 +35,7 @@ export function useCarritoEscaneo(modo: ModoPrecio, opciones: { dialogoExternoAb
   }, [productos, modo, dispatch]);
   const [entrada, setEntrada] = useState('');
   const [buscando, setBuscando] = useState(false);
+  const sugerencias = useMemo(() => sugerirProductos(entrada, catalogo), [entrada, catalogo]);
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Diálogos
@@ -72,9 +74,18 @@ export function useCarritoEscaneo(modo: ModoPrecio, opciones: { dialogoExternoAb
     [toast]
   );
 
+  // elegido: el producto seleccionado en la lista al presionar Enter. Un código exacto le gana.
   const procesarEntrada = useCallback(
-    async (texto: string) => {
+    async (texto: string, elegido?: ProductoCaja) => {
       if (!texto.trim() || buscando) return;
+      if (elegido) {
+        const { cantidad, texto: codigo } = interpretarEntrada(texto);
+        if (!catalogo.some((p) => p.codigoBarras === codigo)) {
+          agregar(elegido, cantidad);
+          setEntrada('');
+          return;
+        }
+      }
       setBuscando(true);
       try {
         const r = await resolverEntrada(texto, catalogo, buscarCodigoRemoto);
@@ -101,6 +112,12 @@ export function useCarritoEscaneo(modo: ModoPrecio, opciones: { dialogoExternoAb
     },
     [agregar, buscando, buscarCodigoRemoto, catalogo, toast]
   );
+
+  // Clic en la lista: se agrega justo ese producto, con la cantidad del prefijo ("3*")
+  const elegirSugerencia = (producto: ProductoCaja) => {
+    agregar(producto, interpretarEntrada(entrada).cantidad);
+    setEntrada('');
+  };
 
   const editarCantidad = (productoId: number) => {
     const r = carrito.renglones.find((x) => x.producto.id === productoId);
@@ -198,6 +215,8 @@ export function useCarritoEscaneo(modo: ModoPrecio, opciones: { dialogoExternoAb
     entrada,
     setEntrada,
     procesarEntrada,
+    sugerencias,
+    elegirSugerencia,
     buscando,
     inputRef,
     hayDialogo,

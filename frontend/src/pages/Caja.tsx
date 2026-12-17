@@ -27,6 +27,8 @@ export default function Caja() {
     entrada,
     setEntrada,
     procesarEntrada,
+    sugerencias,
+    elegirSugerencia,
     buscando,
     inputRef,
     hayDialogo,
@@ -168,7 +170,17 @@ export default function Caja() {
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]" data-testid="pagina-caja">
       {/* Escaneo y productos */}
       <div className="flex min-h-[calc(100vh-7.5rem)] flex-col gap-3">
-        <ScanInput ref={inputRef} value={entrada} onChange={setEntrada} onSubmit={procesarEntrada} onKeyDown={atajos} ocupado={buscando} />
+        <ScanInput
+          ref={inputRef}
+          value={entrada}
+          onChange={setEntrada}
+          onSubmit={procesarEntrada}
+          onKeyDown={atajos}
+          ocupado={buscando}
+          sugerencias={sugerencias}
+          modo="venta"
+          onElegir={elegirSugerencia}
+        />
         {error && <p className="rounded-md border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-white">
           <div className="flex-1 overflow-y-auto">

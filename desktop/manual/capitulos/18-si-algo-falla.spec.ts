@@ -22,7 +22,7 @@ const G = {
   despues: 'Si el aviso ya se cerró, use el botón "Reimprimir ticket" de la última venta.',
   cerro: 'Sexto caso: la app se cerró, o se ve rara. Ciérrela, y vuelva a abrirla con doble clic en el ícono del escritorio. Sus datos no se pierden.',
   ayuda: 'Y recuerde: estos videos siempre están en Ayuda, en el menú. Puede verlos las veces que quiera.',
-  despedida: 'Con esto ya sabe usar toda la app. ¡Muchos éxitos con sus ventas!',
+  despedida: 'En el último video verá cómo cargar muchos productos de una vez con Excel.',
 };
 
 test('Capítulo 18: Si algo falla', async () => {

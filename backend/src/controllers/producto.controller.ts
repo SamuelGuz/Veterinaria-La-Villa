@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import * as productoService from '../services/producto.service';
-import { CreateProductoInput, UpdateProductoInput, QueryProductosInput } from '../validators';
+import { importarProductos } from '../services/importarProductos.service';
+import { CreateProductoInput, UpdateProductoInput, QueryProductosInput, ImportarProductosInput } from '../validators';
 
 // Obtener todos los productos
 export const getProductos = async (
@@ -112,6 +113,25 @@ export const ajustarExistencia = async (
     res.status(200).json({
       success: true,
       message: 'Existencia actualizada',
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Importar la plantilla de Excel (confirmar: false solo resume, sin guardar)
+export const importar = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { filas, confirmar } = req.body as ImportarProductosInput;
+    const result = await importarProductos(filas, { confirmar, usuarioId: req.user?.id });
+
+    res.status(200).json({
+      success: true,
       data: result,
     });
   } catch (error) {

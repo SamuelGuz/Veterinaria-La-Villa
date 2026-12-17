@@ -1,4 +1,5 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import type { FilaPlantilla } from './plantillaProductos';
 
 // Configuración base de Axios
 const api = axios.create({
@@ -41,6 +42,17 @@ export default api;
 // ============================================
 // TIPOS DE RESPUESTA DE LA API
 // ============================================
+
+// Lo que respondió el backend al importar la plantilla de Excel
+export interface ResultadoImportacion {
+  guardado: boolean;
+  crear: number;
+  actualizar: number;
+  sinCambios: number;
+  problemas: { fila: number; nombre: string; motivo: string }[];
+  categoriasNuevas: string[];
+  existenciaIgnorada: number;
+}
 
 export interface ApiResponse<T> {
   success: boolean;
@@ -255,6 +267,10 @@ export const productosApi = {
 
   getByCodigo: (codigo: string) =>
     api.get<ApiResponse<Producto>>(`/productos/codigo/${encodeURIComponent(codigo)}`),
+
+  // Plantilla de Excel: confirmar=false solo resume lo que pasaría (sin guardar). Cientos de filas en un PC lento: más tiempo
+  importar: (filas: FilaPlantilla[], confirmar: boolean) =>
+    api.post<ApiResponse<ResultadoImportacion>>('/productos/importar', { filas, confirmar }, { timeout: 120_000 }),
 
   // Fijar la existencia real (el servidor registra la diferencia como ajuste)
   ajustarExistencia: (id: number, data: { cantidad: number; motivo: MotivoAjuste; nota?: string | null }) =>
