@@ -25,6 +25,7 @@ const PARTES = [
   { titulo: 'Productos e inventario', desde: 7, hasta: 11 },
   { titulo: 'Consultas y catálogo', desde: 12, hasta: 15 },
   { titulo: 'Ajustes, respaldos y problemas', desde: 16, hasta: 18 },
+  { titulo: 'Muchos productos de una vez', desde: 19, hasta: 19 },
 ];
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -213,6 +214,10 @@ const PREGUNTAS = [
     'Las ventas no se borran. Devuelva el producto al inventario con <b>Ajustar existencia</b> (en Productos, clic en la existencia) y el motivo <b>«Corrección de un error»</b>. Vea el <a href="11-ajustar-existencia.html">capítulo 11</a>.',
   ],
   ['¿El ticket sirve como factura electrónica?', 'No. El ticket es un comprobante de la venta para el cliente, y así lo dice al final: «Este documento no es una factura electrónica de venta».'],
+  [
+    '¿Cómo cargo muchos productos de una vez?',
+    'Con Excel. En <b>Productos</b>, haga clic en <b>«Exportar a Excel»</b>: sale una plantilla con todos sus productos. Cambie precios o agregue una fila por cada producto nuevo, guarde el archivo y haga clic en <b>«Importar desde Excel»</b>. Antes de guardar, la app le muestra qué productos se crean, cuáles cambian y cuáles filas tienen problemas. Vea el <a href="19-productos-en-excel.html">capítulo 19</a>.',
+  ],
   ['¿Cuánto debo escribir en «Costo»: lo de una unidad o lo de la caja?', 'Si lo compra por caja o por bulto, elija «Caja» o «Bulto» y escriba lo que le costó la caja o el bulto completo. La app calcula sola cuánto le cuesta cada unidad o cada kilo. Vea el <a href="09-productos.html">capítulo 9</a>.'],
   ['¿Puedo usar la app en dos computadoras?', 'No. Los datos viven en una sola computadora, la de la caja.'],
   ['La app se cerró o se ve rara', 'Ciérrela y vuelva a abrirla con doble clic en el ícono del escritorio. Sus datos no se pierden.'],
@@ -295,7 +300,7 @@ function main() {
   escribir('imprimible.html', imprimible(caps));
   caps.forEach((c, i) => escribir(`${c.id}.html`, paginaCapitulo(c, caps[i - 1], caps[i + 1])));
 
-  const faltan = [...Array(18)].map((_, i) => i + 1).filter((n) => !caps.some((c) => c.numero === n));
+  const faltan = [...Array(19)].map((_, i) => i + 1).filter((n) => !caps.some((c) => c.numero === n));
   console.log(`Manual listo en ${path.relative(DESKTOP, SITIO)}: ${caps.length} capítulos${faltan.length ? ` (faltan: ${faltan.join(', ')})` : ''}`);
 }
 

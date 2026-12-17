@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { productosApi, categoriasApi, Producto, Categoria } from '@/lib/api';
 import { ProductoCaja } from './cart';
 import { empaqueDe } from './empaque';
@@ -51,7 +51,7 @@ export function useCatalogo(modo: ModoPrecio) {
     recargar();
   }, [recargar]);
 
-  const catalogo = productos.map((p) => aProductoCaja(p, modo));
+  const catalogo = useMemo(() => productos.map((p) => aProductoCaja(p, modo)), [productos, modo]);
 
   const buscarCodigoRemoto = useCallback(
     async (codigo: string): Promise<ProductoCaja | null> => {

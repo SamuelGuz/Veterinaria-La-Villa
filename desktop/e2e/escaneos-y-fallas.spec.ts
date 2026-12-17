@@ -18,8 +18,8 @@ test.describe.serial('Escaneos fuera de lugar y fallas de impresora', () => {
     const cat = await api(page, 'POST', '/catalogo/categorias', { nombre: 'General' });
     const productos = [
       { nombre: 'Lata Perro Res', codigoBarras: '7502000000017', precioVenta: 5200, stock: 50 },
-      { nombre: 'Croqueta Granel Cachorro', codigoBarras: '2000000000022', precioVenta: 7000, stock: 30, ventaGranel: true, unidadMedida: 'kg' },
-      { nombre: 'Croqueta Granel Adulto', codigoBarras: '2000000000039', precioVenta: 6000, stock: 30, ventaGranel: true, unidadMedida: 'kg' },
+      { nombre: 'Croqueta Granel Cachorro 21%', codigoBarras: '2000000000022', precioVenta: 7000, stock: 30, ventaGranel: true, unidadMedida: 'kg' },
+      { nombre: 'Croqueta Granel Adulto 21%', codigoBarras: '2000000000039', precioVenta: 6000, stock: 30, ventaGranel: true, unidadMedida: 'kg' },
     ];
     for (const { stock: cantidad, ...p } of productos) {
       const r = await api(page, 'POST', '/productos', { ...p, categoriaId: cat.body.data.id });
@@ -54,17 +54,18 @@ test.describe.serial('Escaneos fuera de lugar y fallas de impresora', () => {
     await escanear(page, '7502000000017');
     await expect(page.getByTestId('cantidad-dialog')).toContainText('parece un código de barras');
     await expect(page.getByTestId('cantidad-confirmar')).toBeDisabled();
-    await expect(page.getByTestId(`renglon-${ids['Croqueta Granel Cachorro']}`)).toHaveCount(0);
+    await expect(page.getByTestId(`renglon-${ids['Croqueta Granel Cachorro 21%']}`)).toHaveCount(0);
     await page.keyboard.press('Escape');
   });
 
   test('escanear con la lista "Elige el producto" abierta no agrega el producto equivocado', async () => {
-    await escanear(page, 'granel');
+    // Con letras sale la lista al escribir; "Elige el producto" sale con solo números que coinciden con varios nombres
+    await escanear(page, '21');
     await expect(page.getByTestId('elegir-producto-dialog')).toBeVisible();
     await escanear(page, '7502000000017');
     await expect(page.getByTestId('elegir-producto-dialog')).toBeVisible();
-    await expect(page.getByTestId(`renglon-${ids['Croqueta Granel Adulto']}`)).toHaveCount(0);
-    await expect(page.getByTestId(`renglon-${ids['Croqueta Granel Cachorro']}`)).toHaveCount(0);
+    await expect(page.getByTestId(`renglon-${ids['Croqueta Granel Adulto 21%']}`)).toHaveCount(0);
+    await expect(page.getByTestId(`renglon-${ids['Croqueta Granel Cachorro 21%']}`)).toHaveCount(0);
     await page.keyboard.press('Escape');
   });
 

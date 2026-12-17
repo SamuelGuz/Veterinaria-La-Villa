@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { ChangeEvent, useEffect, useState, useMemo, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -12,7 +12,11 @@ import {
   SortingState,
   ColumnFiltersState,
 } from '@tanstack/react-table';
-import { productosApi, categoriasApi, mensajeError } from '@/lib/api';
+import { productosApi, categoriasApi, mensajeError, ResultadoImportacion } from '@/lib/api';
+import { crearPlantilla, filaDeProducto, leerPlantilla, FilaPlantilla } from '@/lib/plantillaProductos';
+import { ImportarExcelDialog } from '@/components/productos/ImportarExcelDialog';
+import { textoImportados } from '@/components/productos/textoImportacion';
+import { format } from 'date-fns';
 import { formatoCantidad, unidadCorta } from '@/components/pos/cart';
 import { CamposProducto, aCamposProducto, aPayloadProducto, desgloseExistencia, empaqueDe, errorCamposProducto } from '@/components/pos/empaque';
 import { CamposVentaCompra } from '@/components/productos/CamposVentaCompra';
@@ -53,6 +57,8 @@ import {
   Loader2,
   ArrowUpDown,
   ScanBarcode,
+  Download,
+  Upload,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { PageHeader, FranjaCifras } from '@/components/layout/PageHeader';
@@ -84,6 +90,11 @@ export default function Productos() {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [globalFilter, setGlobalFilter] = useState('');
+  // Plantilla de Excel: exportar y importar
+  const archivoRef = useRef<HTMLInputElement>(null);
+  const [exportando, setExportando] = useState(false);
+  const [importando, setImportando] = useState(false);
+  const [importacion, setImportacion] = useState<{ archivo: string; filas: FilaPlantilla[]; resultado: ResultadoImportacion } | null>(null);
   const { toast } = useToast();
 
   const {
@@ -124,6 +135,66 @@ export default function Productos() {
   useEffect(() => {
     fetchData();
   }, []);
+
+  const exportarExcel = async () => {
+    setExportando(true);
+    try {
+      const res = await productosApi.getAll({ activo: true, limit: 10000 });
+      const lista = [...(res.data.data || [])].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+      const datos = await crearPlantilla(lista.map(filaDeProducto));
+      const url = URL.createObjectURL(new Blob([datos], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      const enlace = document.createElement('a');
+      enlace.href = url;
+      enlace.download = `Productos La Villa ${format(new Date(), 'yyyy-MM-dd')}.xlsx`;
+      enlace.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      toast({ title: 'Excel listo', description: `${lista.length} productos en la plantilla`, variant: 'success' });
+    } catch (error) {
+      toast({ title: 'No se pudo exportar', description: mensajeError(error), variant: 'destructive' });
+    } finally {
+      setExportando(false);
+    }
+  };
+
+  // Lee el archivo y pide el resumen (sin guardar nada todavía)
+  const elegirArchivo = async (e: ChangeEvent<HTMLInputElement>) => {
+    const archivo = e.target.files?.[0];
+    e.target.value = '';
+    if (!archivo) return;
+    setImportando(true);
+    try {
+      const leido = await leerPlantilla(await archivo.arrayBuffer());
+      if ('error' in leido) {
+        toast({ title: 'No se puede importar', description: leido.error, variant: 'destructive' });
+        return;
+      }
+      if (!leido.filas.length) {
+        toast({ title: 'No se puede importar', description: 'El archivo no trae productos.', variant: 'destructive' });
+        return;
+      }
+      const res = await productosApi.importar(leido.filas, false);
+      setImportacion({ archivo: archivo.name, filas: leido.filas, resultado: res.data.data! });
+    } catch (error) {
+      toast({ title: 'No se pudo leer el Excel', description: mensajeError(error), variant: 'destructive' });
+    } finally {
+      setImportando(false);
+    }
+  };
+
+  const confirmarImportacion = async () => {
+    if (!importacion) return;
+    setImportando(true);
+    try {
+      const r = (await productosApi.importar(importacion.filas, true)).data.data!;
+      setImportacion(null);
+      toast({ title: 'Productos importados', description: textoImportados(r), variant: 'success' });
+      await fetchData();
+    } catch (error) {
+      toast({ title: 'No se pudo importar', description: mensajeError(error), variant: 'destructive' });
+    } finally {
+      setImportando(false);
+    }
+  };
 
   const openCreateModal = () => {
     setEditingProducto(null);
@@ -405,11 +476,37 @@ export default function Productos() {
         titulo="Productos"
         descripcion="Catálogo, precios, códigos de barras y existencias"
         acciones={
-          <Button onClick={openCreateModal}>
-            <Plus className="mr-2 h-4 w-4" />
-            Nuevo producto
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={exportarExcel} disabled={exportando} data-testid="exportar-excel">
+              {exportando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+              Exportar a Excel
+            </Button>
+            <Button variant="outline" onClick={() => archivoRef.current?.click()} disabled={importando} data-testid="importar-excel">
+              {importando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+              Importar desde Excel
+            </Button>
+            <input
+              ref={archivoRef}
+              type="file"
+              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              className="hidden"
+              data-testid="importar-archivo"
+              onChange={elegirArchivo}
+            />
+            <Button onClick={openCreateModal}>
+              <Plus className="mr-2 h-4 w-4" />
+              Nuevo producto
+            </Button>
+          </div>
         }
+      />
+
+      <ImportarExcelDialog
+        archivo={importacion?.archivo ?? ''}
+        resultado={importacion?.resultado ?? null}
+        guardando={importando}
+        onConfirmar={confirmarImportacion}
+        onCancelar={() => setImportacion(null)}
       />
 
       <FranjaCifras

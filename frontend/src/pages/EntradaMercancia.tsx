@@ -27,6 +27,8 @@ export default function EntradaMercancia() {
     entrada,
     setEntrada,
     procesarEntrada,
+    sugerencias,
+    elegirSugerencia,
     buscando,
     inputRef,
     editarCantidad,
@@ -119,6 +121,9 @@ export default function EntradaMercancia() {
           onKeyDown={atajos}
           ocupado={buscando}
           placeholder="Escanea los productos que llegaron"
+          sugerencias={sugerencias}
+          modo="compra"
+          onElegir={elegirSugerencia}
         />
         {error && <p className="rounded-md border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-white">

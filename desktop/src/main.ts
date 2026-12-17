@@ -143,6 +143,12 @@ function crearVentana(): void {
   ventana.webContents.on('will-navigate', (evento, url) => {
     if (!url.startsWith(origen)) evento.preventDefault();
   });
+  // Descargas (el Excel de Productos): "Guardar como" en la carpeta Descargas. VLV_DESCARGAS_DIR guarda sin preguntar (pruebas)
+  ventana.webContents.session.on('will-download', (_evento, item) => {
+    const carpeta = process.env.VLV_DESCARGAS_DIR;
+    if (carpeta) item.setSavePath(path.join(carpeta, item.getFilename()));
+    else item.setSaveDialogOptions({ defaultPath: path.join(app.getPath('downloads'), item.getFilename()) });
+  });
 
   ventana.once('ready-to-show', () => {
     ventana?.maximize();
