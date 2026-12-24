@@ -112,6 +112,28 @@ describe('POST /api/ventas', () => {
     expect(await stockDe(p.id)).toBe(8.5);
   });
 
+  it('vende por libra y por gramo, cada uno con su unidad (12.000 g no es una cantidad absurda)', async () => {
+    const sal = await crearProducto({ nombre: 'Sal mineralizada', categoriaId, ventaGranel: true, unidadMedida: 'lb', precioVenta: 2500, stock: 20 });
+    const semilla = await crearProducto({ nombre: 'Semilla de pasto', categoriaId, ventaGranel: true, unidadMedida: 'g', precioVenta: 30, stock: 50000 });
+
+    const res = await vender({ items: [{ productoId: sal.id, cantidad: 2.5 }, { productoId: semilla.id, cantidad: 12000 }] });
+
+    expect(res.status).toBe(201);
+    expect(Number(res.body.data.total)).toBe(6250 + 360000);
+    expect(res.body.data.renglones.map((r: { unidadMedida: string }) => r.unidadMedida)).toEqual(['lb', 'g']);
+    expect(await stockDe(sal.id)).toBe(17.5);
+    expect(await stockDe(semilla.id)).toBe(38000);
+  });
+
+  it('12.000 kg o 12.000 libras sí son demasiado', async () => {
+    const kilo = await crearProducto({ nombre: 'Croqueta Granel', categoriaId, ventaGranel: true, unidadMedida: 'kg', precioVenta: 60, stock: 50000 });
+    const libra = await crearProducto({ nombre: 'Sal mineralizada', categoriaId, ventaGranel: true, unidadMedida: 'lb', precioVenta: 60, stock: 50000 });
+
+    expect((await vender({ items: [{ productoId: kilo.id, cantidad: 12000 }] })).status).toBe(400);
+    expect((await vender({ items: [{ productoId: libra.id, cantidad: 12000 }] })).status).toBe(400);
+    expect(await prisma.venta.count()).toBe(0);
+  });
+
   it('no deja errores de redondeo en el stock a granel', async () => {
     const p = await crearProducto({ nombre: 'Croqueta Granel', categoriaId, ventaGranel: true, unidadMedida: 'kg', precioVenta: 60, stock: 0.3 });
 
@@ -201,6 +223,8 @@ describe('valores imposibles (un código escaneado en el campo equivocado)', () 
     const p = await crearProducto({ nombre: 'Croqueta Granel', categoriaId, ventaGranel: true, unidadMedida: 'kg', precioVenta: 60, stock: 1e13 });
     const res = await vender({ items: [{ productoId: p.id, cantidad: 7501234567890 }] });
     expect(res.status).toBe(400);
+    const gramos = await crearProducto({ nombre: 'Semilla de pasto', categoriaId, ventaGranel: true, unidadMedida: 'g', precioVenta: 30, stock: 1e13 });
+    expect((await vender({ items: [{ productoId: gramos.id, cantidad: 7501234567890 }] })).status).toBe(400);
     expect(await prisma.venta.count()).toBe(0);
   });
 });

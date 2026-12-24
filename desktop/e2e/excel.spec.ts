@@ -90,7 +90,7 @@ test.describe.serial('Productos en Excel', () => {
     await expect(problemas).toContainText('Fila 5');
     await expect(problemas).toContainText('Sin precio');
     await expect(problemas).toContainText('Fila 6');
-    await expect(problemas).toContainText('Unidad o Kilo');
+    await expect(problemas).toContainText('Unidad, Kilo, Libra o Gramo');
 
     await page.getByTestId('importar-confirmar').click();
 

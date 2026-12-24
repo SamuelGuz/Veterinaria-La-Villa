@@ -2,7 +2,7 @@
 // Solo imports relativos: el script de conversión del Excel viejo también usa este archivo.
 // exceljs se carga al usarlo (import dinámico) para no hacer más lento el arranque de la app.
 import type { Workbook, CellValue, DataValidation } from 'exceljs';
-import { normalizarTexto } from '../components/pos/cart';
+import { normalizarTexto, unidadCorta } from '../components/pos/cart';
 import { EMPAQUES, empaqueDe } from '../components/pos/empaque';
 
 export type ClaveColumna =
@@ -69,15 +69,15 @@ const INSTRUCCIONES: [string, string][] = [
   ['Nombre', 'Obligatorio. Así se busca en la caja y sale en el ticket.'],
   ['Código de barras', 'Opcional. Si no tiene, déjelo vacío; después se le asigna escaneándolo en la Caja.'],
   ['Categoría', 'Opcional. Vacía = "General". Si no existe, se crea.'],
-  ['Precio de venta', 'Obligatorio. Por unidad, o por kilo si se vende por kilo.'],
+  ['Precio de venta', 'Obligatorio. Por unidad, o por kilo, libra o gramo si se vende así.'],
   [
     'Costo',
     'Lo que le cuesta. Si tiene empaque, escriba lo que cuesta el empaque completo. Ejemplo: Avicur, caja de 50 a $ 1.000 → Costo 1000, Empaque Caja, Cantidad por empaque 50.',
   ],
   ['Existencia', 'Solo cuenta en productos nuevos. Vacía = 0. Para corregir la de un producto que ya existe, use "Ajustar existencia" en la app.'],
-  ['Se vende por', 'Unidad (si se deja vacío) o Kilo. Ejemplo: concentrado por kilo a $ 4.000.'],
+  ['Se vende por', 'Unidad (si se deja vacío), Kilo, Libra o Gramo. Ejemplo: concentrado por kilo a $ 4.000.'],
   ['Empaque', 'Vacío si se compra suelto, o Caja, Bulto, Paquete o Bolsa.'],
-  ['Cantidad por empaque', 'Cuántas unidades (o kilos) trae el empaque. Ejemplo: bulto de 40 kg → 40.'],
+  ['Cantidad por empaque', 'Cuántas unidades (o kilos, libras o gramos) trae el empaque. Ejemplo: bulto de 40 kg → 40.'],
   ['', ''],
   ['Al importar', 'Los productos que ya existen se reconocen por el código o por el nombre y se actualizan. Nunca se borra nada.'],
 ];
@@ -101,9 +101,12 @@ export interface ProductoParaExcel {
   stockActual?: number;
   inventarioActual?: { cantidadActual: number } | null;
   ventaGranel?: boolean;
+  unidadMedida?: string | null;
   empaque?: string | null;
   unidadesPorEmpaque?: number;
 }
+
+const SE_VENDE_POR_PESO: Record<string, string> = { kg: 'Kilo', lb: 'Libra', g: 'Gramo' };
 
 // Un producto de la app como fila de la plantilla. El costo va como en el formulario: el del empaque si tiene.
 export function filaDeProducto(p: ProductoParaExcel): FilaExcel {
@@ -116,7 +119,7 @@ export function filaDeProducto(p: ProductoParaExcel): FilaExcel {
     precioVenta: Number(p.precioVenta) || 0,
     costo: empaque ? Math.round(costoUnidad * porEmpaque) : redondear(costoUnidad, 2),
     existencia: redondear(Number(p.stockActual ?? p.inventarioActual?.cantidadActual ?? 0), 3),
-    seVendePor: p.ventaGranel ? 'Kilo' : 'Unidad',
+    seVendePor: p.ventaGranel ? SE_VENDE_POR_PESO[unidadCorta(p.unidadMedida)] ?? 'Kilo' : 'Unidad',
     empaque,
     cantidadPorEmpaque: empaque ? porEmpaque : null,
   };
@@ -151,10 +154,10 @@ export async function crearPlantilla(filas: FilaExcel[]): Promise<ArrayBuffer> {
   validaciones.add(`${columnaVende}2:${columnaVende}${ultima}`, {
     type: 'list',
     allowBlank: true,
-    formulae: ['"Unidad,Kilo"'],
+    formulae: ['"Unidad,Kilo,Libra,Gramo"'],
     showErrorMessage: true,
     errorTitle: 'Se vende por',
-    error: 'Escoge Unidad o Kilo',
+    error: 'Escoge Unidad, Kilo, Libra o Gramo',
   });
   validaciones.add(`${columnaEmpaque}2:${columnaEmpaque}${ultima}`, {
     type: 'list',

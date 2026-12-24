@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import prisma from '../config/database';
 import { EMPAQUES, FilaImportar } from '../validators';
-import { redondearCantidad } from '../utils/cantidades';
+import { UnidadPeso, redondearCantidad, unidadDePeso } from '../utils/cantidades';
 import { normalizarTexto } from '../utils/texto';
 
 // Importa la plantilla de Excel de Productos: crea los nuevos, actualiza los que ya existen,
@@ -77,14 +77,21 @@ const leerCantidad = (c: Celda): number | null => {
 const redondear2 = (n: number): number => Math.round(n * 100) / 100;
 const mismoDinero = (a: number, b: number): boolean => Math.abs(a - b) < 0.005;
 
-// true = por kilo, false = por unidad, null = celda vacía
-const leerSeVendePor = (c: Celda): boolean | null => {
+// 'unidades', o la unidad de peso (kg, lb, g); null = celda vacía
+type UnidadVenta = 'unidades' | UnidadPeso;
+const leerSeVendePor = (c: Celda): UnidadVenta | null => {
   const t = normalizarTexto(texto(c));
   if (t === '') return null;
-  if (['unidad', 'unidades', 'und'].includes(t)) return false;
-  if (['kilo', 'kilos', 'kg', 'kilogramo', 'kilogramos'].includes(t)) return true;
-  throw new Problema('En "Se vende por" escribe Unidad o Kilo');
+  if (['unidad', 'unidades', 'und'].includes(t)) return 'unidades';
+  const peso = unidadDePeso(t);
+  if (peso) return peso;
+  throw new Problema('En "Se vende por" escribe Unidad, Kilo, Libra o Gramo');
 };
+
+// Un producto por peso con una unidad que no es kilo, libra ni gramo se trata como kilo
+const unidadVentaDe = (p: ProductoApp): UnidadVenta => (p.ventaGranel ? unidadDePeso(p.unidadMedida) ?? 'kg' : 'unidades');
+
+const CUANTOS: Record<UnidadPeso, string> = { kg: 'cuántos kilos', lb: 'cuántas libras', g: 'cuántos gramos' };
 
 const leerEmpaque = (c: Celda): string | null => {
   const t = normalizarTexto(texto(c));
@@ -151,7 +158,7 @@ export const importarProductos = async (
       if (costo !== null && Number.isNaN(costo)) throw new Problema(`El costo "${texto(f.costo)}" no es un número`);
       if (costo !== null && costo < 0) throw new Problema('El costo no puede ser negativo');
 
-      const seVendePorKilo = leerSeVendePor(f.seVendePor);
+      const unidadHoja = leerSeVendePor(f.seVendePor);
       const empaque = leerEmpaque(f.empaque);
       const porEmpaque = leerCantidad(f.cantidadPorEmpaque);
       if (porEmpaque !== null && Number.isNaN(porEmpaque)) {
@@ -179,7 +186,8 @@ export const importarProductos = async (
       if (filaRepetida !== undefined) throw new Problema(`Repetido: este producto ya está en la fila ${filaRepetida}`);
 
       // Una celda vacía en "Se vende por" deja lo que tenía (o Unidad si es nuevo)
-      const porKilo = seVendePorKilo ?? existente?.ventaGranel ?? false;
+      const unidad = unidadHoja ?? (existente ? unidadVentaDe(existente) : 'unidades');
+      const porKilo = unidad !== 'unidades';
       let unidadesPorEmpaque = 1;
       if (empaque) {
         const valido = porKilo
@@ -188,7 +196,7 @@ export const importarProductos = async (
         if (!valido) {
           throw new Problema(
             porKilo
-              ? `Escribe cuántos kilos trae ${conArticulo(empaque)}`
+              ? `Escribe ${CUANTOS[unidad as UnidadPeso]} trae ${conArticulo(empaque)}`
               : `Escribe cuántas unidades trae ${conArticulo(empaque)} (2 o más, sin decimales)`
           );
         }
@@ -214,7 +222,7 @@ export const importarProductos = async (
             precioVenta,
             precioCompra: precioCompra ?? 0,
             ventaGranel: porKilo,
-            unidadMedida: porKilo ? 'kg' : 'unidades',
+            unidadMedida: unidad,
             empaque,
             unidadesPorEmpaque,
           },
@@ -225,9 +233,9 @@ export const importarProductos = async (
         const cambios: Prisma.ProductoUncheckedUpdateInput = {};
         if (nombre !== existente.nombre) cambios.nombre = nombre;
         if (codigo && codigo !== existente.codigoBarras) cambios.codigoBarras = codigo;
-        if (porKilo !== existente.ventaGranel) {
+        if (unidad !== unidadVentaDe(existente)) {
           cambios.ventaGranel = porKilo;
-          cambios.unidadMedida = porKilo ? 'kg' : 'unidades';
+          cambios.unidadMedida = unidad;
         }
         const empaqueActual = existente.empaque ?? null;
         const porEmpaqueActual = empaqueActual ? existente.unidadesPorEmpaque : 1;

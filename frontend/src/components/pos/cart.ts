@@ -160,8 +160,13 @@ const ABREVIATURAS: Record<string, string> = {
   kilogramos: 'kg',
   kilo: 'kg',
   kilos: 'kg',
+  libra: 'lb',
+  libras: 'lb',
+  lbs: 'lb',
   gramo: 'g',
   gramos: 'g',
+  gr: 'g',
+  grs: 'g',
   litro: 'L',
   litros: 'L',
   mililitro: 'ml',
@@ -172,6 +177,25 @@ export const unidadCorta = (unidad: string | null | undefined): string => {
   const u = (unidad ?? '').trim();
   if (!u) return 'kg';
   return ABREVIATURAS[u.toLowerCase()] ?? u;
+};
+
+// Lo que se puede escoger en "¿Cómo se vende?" además de "Por unidad"
+export const UNIDADES_PESO = ['kg', 'lb', 'g'] as const;
+
+const NOMBRES_PESO: Record<string, [string, string]> = { kg: ['kilo', 'kilos'], lb: ['libra', 'libras'], g: ['gramo', 'gramos'] };
+
+// "kilo", "libras", "gramo"; otra unidad guardada sale abreviada
+export const nombreUnidad = (unidad: string | null | undefined, plural = false): string => {
+  const corta = unidadCorta(unidad);
+  return NOMBRES_PESO[corta]?.[plural ? 1 : 0] ?? corta;
+};
+
+// "cuántos kg", "cuántas libras", "cuántos gramos"
+export const cuantosDe = (unidad: string | null | undefined): string => {
+  const corta = unidadCorta(unidad);
+  if (corta === 'lb') return 'cuántas libras';
+  if (corta === 'g') return 'cuántos gramos';
+  return `cuántos ${corta}`;
 };
 
 // ===== Protección contra escaneos en campos numéricos de los diálogos =====
@@ -185,14 +209,16 @@ const leerNumero = (texto: string): number => Number(texto.trim().replace(',', '
 // 8 o más dígitos seguidos: casi seguro es un código de barras, no un monto ni una cantidad
 export const pareceCodigoDeBarras = (texto: string): boolean => /^[0-9]{8,}$/.test(texto.trim());
 
-export function errorDeCantidad(texto: string, granel: boolean): string | null {
+export function errorDeCantidad(texto: string, granel: boolean, unidad?: string | null): string | null {
   if (texto.trim() === '') return null;
   if (pareceCodigoDeBarras(texto)) {
     return 'Eso parece un código de barras. Borra el campo y escribe la cantidad (escanea el producto después de cerrar este recuadro).';
   }
   const valor = leerNumero(texto);
   if (!Number.isFinite(valor) || valor <= 0) return 'Escribe una cantidad mayor a 0';
-  if (valor > CANTIDAD_MAXIMA) return `La cantidad es demasiado grande (máximo ${CANTIDAD_MAXIMA})`;
+  // En gramos el tope es el mismo peso que 9999 kg
+  const maxima = granel && unidadCorta(unidad) === 'g' ? CANTIDAD_MAXIMA * 1000 : CANTIDAD_MAXIMA;
+  if (valor > maxima) return `La cantidad es demasiado grande (máximo ${maxima})`;
   if (!granel && !Number.isInteger(valor)) return 'Este producto se vende por unidad (sin decimales)';
   return null;
 }

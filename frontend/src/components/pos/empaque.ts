@@ -1,6 +1,6 @@
 // Lógica pura de empaques: comprar por caja/bulto/paquete/bolsa y vender por unidad o por kilo.
 // precioCompra del producto es siempre el costo por unidad (o por kilo); en pantalla se escribe el del empaque.
-import { RenglonCarrito, formatoCantidad, redondearCantidad, redondearDinero, unidadCorta } from './cart';
+import { RenglonCarrito, cuantosDe, formatoCantidad, redondearCantidad, redondearDinero, unidadCorta } from './cart';
 
 export const EMPAQUES = ['Caja', 'Bulto', 'Paquete', 'Bolsa'] as const;
 export type Empaque = (typeof EMPAQUES)[number];
@@ -42,7 +42,7 @@ export function desgloseExistencia(
 // Lo que se escribe en el formulario (texto tal cual, para no pelear con lo que teclea la persona)
 export interface CamposProducto {
   porKilo: boolean;
-  unidadPeso: string; // 'kg'; se conserva otra unidad de peso si el producto ya la tenía
+  unidadPeso: string; // 'kg', 'lb' o 'g'; se conserva otra unidad de peso si el producto ya la tenía
   empaque: Empaque | null; // null = suelto
   porEmpaque: string;
   costo: string; // del empaque (o de cada unidad/kilo si es suelto)
@@ -103,7 +103,7 @@ const empaqueValido = (c: CamposProducto): boolean => {
 export function errorCamposProducto(c: CamposProducto): string | null {
   if (c.empaque && !empaqueValido(c)) {
     return c.porKilo
-      ? `Escribe cuántos ${unidadCorta(c.unidadPeso)} trae ${conArticulo(c.empaque)}`
+      ? `Escribe ${cuantosDe(c.unidadPeso)} trae ${conArticulo(c.empaque)}`
       : `Escribe cuántas unidades trae ${conArticulo(c.empaque)} (2 o más, sin decimales)`;
   }
   const costo = leerPesos(c.costo);

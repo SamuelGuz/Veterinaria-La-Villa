@@ -44,6 +44,15 @@ describe('POST /api/movimientos/lote (entrada de mercancía)', () => {
     expect(Number(movs[1].total)).toBe(717.5);
   });
 
+  it('recibe un bulto de 40.000 gramos de un producto que se vende por gramo', async () => {
+    const semilla = await crearProducto({ nombre: 'Semilla de pasto', categoriaId, ventaGranel: true, unidadMedida: 'g', stock: 0 });
+
+    const res = await lote({ items: [{ productoId: semilla.id, cantidad: 40000, precioUnitario: 20 }] });
+
+    expect(res.status).toBe(201);
+    expect(await stockDe(semilla.id)).toBe(40000);
+  });
+
   it('si un renglón es inválido no registra ninguno', async () => {
     const shampoo = await crearProducto({ nombre: 'Shampoo Perro', categoriaId, stock: 2 });
     const collar = await crearProducto({ nombre: 'Collar', categoriaId, stock: 0 });
