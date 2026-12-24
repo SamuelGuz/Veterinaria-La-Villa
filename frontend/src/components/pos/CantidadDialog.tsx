@@ -3,7 +3,7 @@ import { Scale, Hash } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { formatCurrency } from '@/lib/utils';
-import { ProductoCaja, redondearCantidad, redondearDinero, unidadCorta, errorDeCantidad } from './cart';
+import { ProductoCaja, cuantosDe, redondearCantidad, redondearDinero, unidadCorta, errorDeCantidad } from './cart';
 
 interface CantidadDialogProps {
   producto: ProductoCaja | null;
@@ -15,7 +15,7 @@ interface CantidadDialogProps {
 
 const leerNumero = (texto: string): number => Number(texto.trim().replace(',', '.'));
 
-// Diálogo grande para teclear los kg (granel) o la cantidad de un renglón
+// Diálogo grande para teclear el peso (kg, libras o gramos) o la cantidad de un renglón
 export function CantidadDialog({ producto, valorInicial, etiquetaPrecio = 'Precio', onConfirmar, onCancelar }: CantidadDialogProps) {
   const [texto, setTexto] = useState('');
 
@@ -29,12 +29,12 @@ export function CantidadDialog({ producto, valorInicial, etiquetaPrecio = 'Preci
   const empaques = producto.empaque ? `${producto.empaque.toLowerCase()}s` : null;
   const unidad = producto.ventaGranel ? unidadCorta(producto.unidadMedida) : empaques ?? 'unidades';
   const pregunta = producto.ventaGranel
-    ? `¿Cuántos ${unidad}?`
+    ? `¿${cuantosDe(producto.unidadMedida).replace(/^c/, 'C')}?`
     : producto.empaque
       ? `¿Cuánt${producto.empaque === 'Caja' || producto.empaque === 'Bolsa' ? 'as' : 'os'} ${empaques}?`
       : '¿Cuántas unidades?';
   const valor = leerNumero(texto);
-  const error = errorDeCantidad(texto, producto.ventaGranel);
+  const error = errorDeCantidad(texto, producto.ventaGranel, producto.unidadMedida);
   const valida = texto.trim() !== '' && !error;
 
   const confirmar = () => {

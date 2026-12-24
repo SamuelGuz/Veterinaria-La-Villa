@@ -1,7 +1,7 @@
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatCurrency, cn } from '@/lib/utils';
-import { unidadCorta } from '@/components/pos/cart';
+import { UNIDADES_PESO, nombreUnidad, unidadCorta } from '@/components/pos/cart';
 import { CamposProducto, EMPAQUES, Empaque, conArticulo, leerPesos, resumenCostos } from '@/components/pos/empaque';
 
 interface CamposVentaCompraProps {
@@ -13,9 +13,8 @@ interface CamposVentaCompraProps {
 
 const SUELTO = '';
 
-// Nombre de lo que se vende: "unidad", "kilo" (u otra unidad de peso ya guardada)
-export const nombreUnidadVenta = (c: CamposProducto): string =>
-  !c.porKilo ? 'unidad' : c.unidadPeso === 'kg' ? 'kilo' : unidadCorta(c.unidadPeso);
+// Nombre de lo que se vende: "unidad", "kilo", "libra", "gramo" (u otra unidad de peso ya guardada)
+export const nombreUnidadVenta = (c: CamposProducto): string => (!c.porKilo ? 'unidad' : nombreUnidad(c.unidadPeso));
 
 // "de la caja", "del bulto"
 const delEmpaque = (empaque: Empaque): string => conArticulo(empaque).replace(/^el /, 'del ').replace(/^la /, 'de la ');
@@ -26,6 +25,9 @@ export function CamposVentaCompra({ valor: c, onChange, prefijo = '' }: CamposVe
   const unidad = nombreUnidadVenta(c);
   const { costoUnidad, ganancia, perdida } = resumenCostos(c);
   const hayCosto = leerPesos(c.costo) > 0;
+  const unidadPeso = unidadCorta(c.unidadPeso);
+  // Por peso con una unidad que no es kilo, libra ni gramo (guardada antes): se muestra para no perderla
+  const otraUnidad = c.porKilo && !(UNIDADES_PESO as readonly string[]).includes(unidadPeso) ? unidadPeso : null;
   const opcion = (activa: boolean) =>
     cn(
       'flex-1 rounded-md border-2 px-3 py-2 text-left text-base',
@@ -36,7 +38,7 @@ export function CamposVentaCompra({ valor: c, onChange, prefijo = '' }: CamposVe
     <div className="space-y-4 rounded-lg border p-4" data-testid={`${prefijo}campos-venta-compra`}>
       <div className="space-y-2">
         <Label>¿Cómo se vende?</Label>
-        <div className="flex gap-2" role="radiogroup">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup">
           <button
             type="button"
             role="radio"
@@ -47,17 +49,28 @@ export function CamposVentaCompra({ valor: c, onChange, prefijo = '' }: CamposVe
           >
             Por unidad
           </button>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={c.porKilo}
-            data-testid={`${prefijo}se-vende-kilo`}
-            className={opcion(c.porKilo)}
-            onClick={() => cambiar({ porKilo: true })}
-          >
-            {c.unidadPeso === 'kg' ? 'Por kilo' : `Por peso (${unidadCorta(c.unidadPeso)})`}
-            <span className="block text-xs font-normal text-muted-foreground">Se pesa en la báscula</span>
-          </button>
+          {UNIDADES_PESO.map((u) => {
+            const activa = c.porKilo && unidadPeso === u;
+            return (
+              <button
+                key={u}
+                type="button"
+                role="radio"
+                aria-checked={activa}
+                data-testid={`${prefijo}se-vende-${nombreUnidad(u)}`}
+                className={opcion(activa)}
+                onClick={() => cambiar({ porKilo: true, unidadPeso: u })}
+              >
+                Por {nombreUnidad(u)}
+                <span className="block text-xs font-normal text-muted-foreground">Se pesa en la báscula</span>
+              </button>
+            );
+          })}
+          {otraUnidad && (
+            <button type="button" role="radio" aria-checked className={opcion(true)}>
+              Por peso ({otraUnidad})
+            </button>
+          )}
         </div>
       </div>
 

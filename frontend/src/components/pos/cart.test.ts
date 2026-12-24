@@ -9,6 +9,8 @@ import {
   formatoCantidad,
   normalizarTexto,
   unidadCorta,
+  nombreUnidad,
+  cuantosDe,
   pareceCodigoDeBarras,
   errorDeCantidad,
   errorDePago,
@@ -153,6 +155,39 @@ describe('unidadCorta', () => {
     expect(unidadCorta('costal')).toBe('costal');
     expect(unidadCorta(null)).toBe('kg');
     expect(unidadCorta('  ')).toBe('kg');
+  });
+});
+
+describe('por kilo, por libra o por gramo', () => {
+  it('abrevia libra y gramo', () => {
+    expect(unidadCorta('libra')).toBe('lb');
+    expect(unidadCorta('Libras')).toBe('lb');
+    expect(unidadCorta('lb')).toBe('lb');
+    expect(unidadCorta('gr')).toBe('g');
+    expect(unidadCorta('g')).toBe('g');
+  });
+
+  it('nombra la unidad en singular y en plural', () => {
+    expect(nombreUnidad('kg')).toBe('kilo');
+    expect(nombreUnidad('kilogramos', true)).toBe('kilos');
+    expect(nombreUnidad('lb')).toBe('libra');
+    expect(nombreUnidad('lb', true)).toBe('libras');
+    expect(nombreUnidad('g')).toBe('gramo');
+    expect(nombreUnidad('gramos', true)).toBe('gramos');
+    expect(nombreUnidad('L')).toBe('L');
+  });
+
+  it('pregunta cuánto lleva con la palabra correcta', () => {
+    expect(cuantosDe('kg')).toBe('cuántos kg');
+    expect(cuantosDe('lb')).toBe('cuántas libras');
+    expect(cuantosDe('g')).toBe('cuántos gramos');
+  });
+
+  it('en gramos deja escribir 12.000, pero no un código de barras', () => {
+    expect(errorDeCantidad('12000', true, 'g')).toBeNull();
+    expect(errorDeCantidad('12000', true, 'kg')).toMatch(/demasiado grande/);
+    expect(errorDeCantidad('12000', true, 'lb')).toMatch(/demasiado grande/);
+    expect(errorDeCantidad('7702001234567', true, 'g')).toMatch(/código de barras/);
   });
 });
 

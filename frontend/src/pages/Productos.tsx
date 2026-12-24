@@ -17,7 +17,7 @@ import { crearPlantilla, filaDeProducto, leerPlantilla, FilaPlantilla } from '@/
 import { ImportarExcelDialog } from '@/components/productos/ImportarExcelDialog';
 import { textoImportados } from '@/components/productos/textoImportacion';
 import { format } from 'date-fns';
-import { formatoCantidad, unidadCorta } from '@/components/pos/cart';
+import { formatoCantidad, nombreUnidad, unidadCorta } from '@/components/pos/cart';
 import { CamposProducto, aCamposProducto, aPayloadProducto, desgloseExistencia, empaqueDe, errorCamposProducto } from '@/components/pos/empaque';
 import { CamposVentaCompra } from '@/components/productos/CamposVentaCompra';
 import { AjustarExistenciaDialog, ProductoExistencia } from '@/components/inventario/AjustarExistenciaDialog';
@@ -608,7 +608,7 @@ export default function Productos() {
                   {...register('stockMinimo', { valueAsNumber: true })}
                 />
                 <p className="text-xs text-muted-foreground">
-                  En {campos.porKilo ? 'kilos' : 'unidades'}: avisa cuando la existencia llegue a este número.
+                  En {campos.porKilo ? nombreUnidad(campos.unidadPeso, true) : 'unidades'}: avisa cuando la existencia llegue a este número.
                 </p>
                 {errors.stockMinimo && (
                   <p className="text-sm text-red-500">{errors.stockMinimo.message}</p>

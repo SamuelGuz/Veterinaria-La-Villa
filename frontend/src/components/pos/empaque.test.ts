@@ -129,6 +129,12 @@ describe('errorCamposProducto', () => {
     expect(errorCamposProducto({ ...concentrado, porEmpaque: '0' })).toContain('bulto');
   });
 
+  it('por libra o por gramo, el aviso del empaque dice libras o gramos', () => {
+    expect(errorCamposProducto({ ...concentrado, porEmpaque: '' })).toBe('Escribe cuántos kg trae el bulto');
+    expect(errorCamposProducto({ ...concentrado, unidadPeso: 'lb', porEmpaque: '' })).toBe('Escribe cuántas libras trae el bulto');
+    expect(errorCamposProducto({ ...concentrado, unidadPeso: 'g', porEmpaque: '' })).toBe('Escribe cuántos gramos trae el bulto');
+  });
+
   it('pide el precio de venta y números válidos', () => {
     expect(errorCamposProducto({ ...avicur, precio: '' })).toContain('precio');
     expect(errorCamposProducto({ ...avicur, costo: 'abc' })).toContain('costo');

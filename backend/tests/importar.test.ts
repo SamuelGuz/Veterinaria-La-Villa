@@ -155,6 +155,49 @@ describe('POST /api/productos/importar', () => {
     expect(await stockDe(p.id)).toBe(12.5);
   });
 
+  it('por libra y por gramo: guarda la unidad lb o g (acepta Libra, lb, gramos, gr)', async () => {
+    const res = await importar(
+      [
+        { fila: 2, nombre: 'Sal mineralizada', seVendePor: 'Libra', precioVenta: 2500, existencia: '20,5' },
+        { fila: 3, nombre: 'Semilla de pasto', seVendePor: 'gramos', precioVenta: 30, costo: 20000, empaque: 'Bolsa', cantidadPorEmpaque: 1000, existencia: 50000 },
+        { fila: 4, nombre: 'Sal yodada', seVendePor: 'lb', precioVenta: 1000 },
+        { fila: 5, nombre: 'Semilla de maíz', seVendePor: 'Gr', precioVenta: 10 },
+      ],
+      true
+    );
+
+    expect(res.body.data).toMatchObject({ crear: 4, problemas: [] });
+    const sal = await buscar('Sal mineralizada');
+    expect(sal).toMatchObject({ ventaGranel: true, unidadMedida: 'lb' });
+    expect(await stockDe(sal.id)).toBe(20.5);
+    const semilla = await buscar('Semilla de pasto');
+    expect(semilla).toMatchObject({ ventaGranel: true, unidadMedida: 'g', empaque: 'Bolsa', unidadesPorEmpaque: 1000 });
+    expect(Number(semilla.precioCompra)).toBe(20);
+    expect(await stockDe(semilla.id)).toBe(50000);
+    expect((await buscar('Sal yodada')).unidadMedida).toBe('lb');
+    expect((await buscar('Semilla de maíz')).unidadMedida).toBe('g');
+  });
+
+  it('pasar de Kilo a Libra cambia la unidad; volver a importar igual no cambia nada', async () => {
+    await importar([{ fila: 2, nombre: 'Concentrado', seVendePor: 'Kilo', precioVenta: 4000 }], true);
+
+    const res = await importar([{ fila: 2, nombre: 'Concentrado', seVendePor: 'Libra', precioVenta: 2000 }], true);
+
+    expect(res.body.data).toMatchObject({ crear: 0, actualizar: 1, problemas: [] });
+    expect(await buscar('Concentrado')).toMatchObject({ ventaGranel: true, unidadMedida: 'lb' });
+    const otraVez = await importar([{ fila: 2, nombre: 'Concentrado', seVendePor: 'Libra', precioVenta: 2000 }], true);
+    expect(otraVez.body.data).toMatchObject({ actualizar: 0, sinCambios: 1 });
+  });
+
+  it('un producto guardado como "kilogramos" con "Kilo" en el Excel queda sin cambios', async () => {
+    const cat = await crearCategoria();
+    await crearProducto({ nombre: 'Croqueta', categoriaId: cat.id, ventaGranel: true, unidadMedida: 'kilogramos', precioVenta: 100 });
+
+    const res = await importar([{ fila: 2, nombre: 'Croqueta', seVendePor: 'Kilo', precioVenta: 100 }], true);
+
+    expect(res.body.data).toMatchObject({ actualizar: 0, sinCambios: 1 });
+  });
+
   it('las filas con problemas se saltan, las demás se guardan', async () => {
     const cat = await crearCategoria();
     await crearProducto({ nombre: 'Dado de baja', categoriaId: cat.id, precioVenta: 100, activo: false });
@@ -166,7 +209,7 @@ describe('POST /api/productos/importar', () => {
       [{ fila: 4, nombre: 'Sin precio', precioVenta: null }, /precio de venta/i],
       [{ fila: 5, nombre: 'Precio cero', precioVenta: 0 }, /precio de venta/i],
       [{ fila: 6, nombre: 'Costo raro', precioVenta: 100, costo: 'abc' }, /costo/i],
-      [{ fila: 7, nombre: 'Por litro', precioVenta: 100, seVendePor: 'Litro' }, /Unidad o Kilo/],
+      [{ fila: 7, nombre: 'Por litro', precioVenta: 100, seVendePor: 'Litro' }, /Unidad, Kilo, Libra o Gramo/],
       [{ fila: 8, nombre: 'Caja sin cantidad', precioVenta: 100, empaque: 'Caja' }, /unidades trae/],
       [{ fila: 9, nombre: 'Media unidad', precioVenta: 100, existencia: 1.5 }, /sin decimales/],
       [{ fila: 10, nombre: 'Bueno', precioVenta: 900 }, /fila 2/],
