@@ -1,8 +1,8 @@
-// Lógica pura de empaques: comprar por caja/bulto/paquete/bolsa y vender por unidad o por kilo.
+// Lógica pura de empaques: comprar por caja/bulto/paquete/bolsa/frasco y vender por unidad, peso o medida.
 // precioCompra del producto es siempre el costo por unidad (o por kilo); en pantalla se escribe el del empaque.
 import { RenglonCarrito, cuantosDe, formatoCantidad, redondearCantidad, redondearDinero, unidadCorta } from './cart';
 
-export const EMPAQUES = ['Caja', 'Bulto', 'Paquete', 'Bolsa'] as const;
+export const EMPAQUES = ['Caja', 'Bulto', 'Paquete', 'Bolsa', 'Frasco'] as const;
 export type Empaque = (typeof EMPAQUES)[number];
 
 const esEmpaque = (valor: unknown): valor is Empaque => EMPAQUES.includes(valor as Empaque);

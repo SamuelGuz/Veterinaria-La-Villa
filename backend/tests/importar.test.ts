@@ -178,6 +178,29 @@ describe('POST /api/productos/importar', () => {
     expect((await buscar('Semilla de maíz')).unidadMedida).toBe('g');
   });
 
+  it('por mililitro y por cc, comprado en frasco (acepta Mililitro, ml, Centímetro (cc), cc)', async () => {
+    const res = await importar(
+      [
+        { fila: 2, nombre: 'Ivermectina 1%', seVendePor: 'Centímetro (cc)', precioVenta: 300, costo: 60000, empaque: 'Frasco', cantidadPorEmpaque: 500, existencia: 1000 },
+        { fila: 3, nombre: 'Melaza', seVendePor: 'Mililitro', precioVenta: 5 },
+        { fila: 4, nombre: 'Vitamina B12', seVendePor: 'cc', precioVenta: 400 },
+        { fila: 5, nombre: 'Yodo', seVendePor: 'ml', precioVenta: 50 },
+        { fila: 6, nombre: 'Oxitetraciclina', seVendePor: 'centimetros', precioVenta: 350 },
+      ],
+      true
+    );
+
+    expect(res.body.data).toMatchObject({ crear: 5, problemas: [] });
+    const iver = await buscar('Ivermectina 1%');
+    expect(iver).toMatchObject({ ventaGranel: true, unidadMedida: 'cc', empaque: 'Frasco', unidadesPorEmpaque: 500 });
+    expect(Number(iver.precioCompra)).toBe(120);
+    expect(await stockDe(iver.id)).toBe(1000);
+    expect((await buscar('Melaza')).unidadMedida).toBe('ml');
+    expect((await buscar('Vitamina B12')).unidadMedida).toBe('cc');
+    expect((await buscar('Yodo')).unidadMedida).toBe('ml');
+    expect((await buscar('Oxitetraciclina')).unidadMedida).toBe('cc');
+  });
+
   it('pasar de Kilo a Libra cambia la unidad; volver a importar igual no cambia nada', async () => {
     await importar([{ fila: 2, nombre: 'Concentrado', seVendePor: 'Kilo', precioVenta: 4000 }], true);
 
@@ -209,13 +232,13 @@ describe('POST /api/productos/importar', () => {
       [{ fila: 4, nombre: 'Sin precio', precioVenta: null }, /precio de venta/i],
       [{ fila: 5, nombre: 'Precio cero', precioVenta: 0 }, /precio de venta/i],
       [{ fila: 6, nombre: 'Costo raro', precioVenta: 100, costo: 'abc' }, /costo/i],
-      [{ fila: 7, nombre: 'Por litro', precioVenta: 100, seVendePor: 'Litro' }, /Unidad, Kilo, Libra o Gramo/],
+      [{ fila: 7, nombre: 'Por litro', precioVenta: 100, seVendePor: 'Litro' }, /Unidad, Kilo, Libra, Gramo, Mililitro o Centímetro/],
       [{ fila: 8, nombre: 'Caja sin cantidad', precioVenta: 100, empaque: 'Caja' }, /unidades trae/],
       [{ fila: 9, nombre: 'Media unidad', precioVenta: 100, existencia: 1.5 }, /sin decimales/],
       [{ fila: 10, nombre: 'Bueno', precioVenta: 900 }, /fila 2/],
       [{ fila: 11, nombre: 'Dado de baja', precioVenta: 100 }, /Actívalo/],
       [{ fila: 12, nombre: 'GEMELO', precioVenta: 100 }, /varios productos/],
-      [{ fila: 13, nombre: 'Empaque raro', precioVenta: 100, empaque: 'Costal', cantidadPorEmpaque: 10 }, /Caja, Bulto, Paquete o Bolsa/],
+      [{ fila: 13, nombre: 'Empaque raro', precioVenta: 100, empaque: 'Costal', cantidadPorEmpaque: 10 }, /Caja, Bulto, Paquete, Bolsa o Frasco/],
     ];
     const res = await importar([{ fila: 2, nombre: 'Bueno', precioVenta: 1000 }, ...casos.map(([f]) => f)], true);
 

@@ -97,6 +97,12 @@ describe('plantilla de productos en Excel', () => {
     expect(filaDeProducto({ ...base, nombre: 'Sal mineralizada', unidadMedida: 'lb' }).seVendePor).toBe('Libra');
     expect(filaDeProducto({ ...base, nombre: 'Semilla de pasto', unidadMedida: 'g' }).seVendePor).toBe('Gramo');
     expect(filaDeProducto({ ...base, nombre: 'Viejo', unidadMedida: 'kilogramos' }).seVendePor).toBe('Kilo');
+    expect(filaDeProducto({ ...base, nombre: 'Melaza', unidadMedida: 'ml' }).seVendePor).toBe('Mililitro');
+    expect(filaDeProducto({ ...base, nombre: 'Ivermectina', unidadMedida: 'cc', empaque: 'Frasco', unidadesPorEmpaque: 500 })).toMatchObject({
+      seVendePor: 'Centímetro (cc)',
+      empaque: 'Frasco',
+      cantidadPorEmpaque: 500,
+    });
   });
 
   it('reconoce las columnas en otro orden, en mayúsculas o sin tildes, con una fila de título arriba', async () => {
@@ -155,8 +161,8 @@ describe('plantilla de productos en Excel', () => {
     await wb.xlsx.load(datos);
     const ws = wb.getWorksheet('Productos')!;
 
-    expect(ws.getCell('G2').dataValidation).toMatchObject({ type: 'list', formulae: ['"Unidad,Kilo,Libra,Gramo"'] });
-    expect(ws.getCell('H500').dataValidation).toMatchObject({ type: 'list', formulae: ['"Caja,Bulto,Paquete,Bolsa"'] });
+    expect(ws.getCell('G2').dataValidation).toMatchObject({ type: 'list', formulae: ['"Unidad,Kilo,Libra,Gramo,Mililitro,Centímetro (cc)"'] });
+    expect(ws.getCell('H500').dataValidation).toMatchObject({ type: 'list', formulae: ['"Caja,Bulto,Paquete,Bolsa,Frasco"'] });
     expect(ws.getCell('B2').numFmt).toBe('@');
     expect(ws.getRow(1).values).toEqual([
       undefined,
