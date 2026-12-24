@@ -19,7 +19,7 @@ const G = {
   confirmar: 'Si todo está bien, haga clic en «Importar».',
   listo: 'Listo. El producto nuevo ya aparece en la lista, con su existencia inicial.',
   repetir: 'Puede hacer esto cuantas veces quiera: los productos que ya existen se actualizan, no se repiten.',
-  despedida: 'Con esto ya sabe usar toda la app. ¡Muchos éxitos con sus ventas!',
+  despedida: 'En el último video verá cómo vender por libra, por gramo, por mililitro o por centímetro.',
 };
 
 // Así se ve la plantilla abierta en Excel (los mismos títulos de columna)

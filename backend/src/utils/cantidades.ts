@@ -1,23 +1,27 @@
 import { Prisma } from '@prisma/client';
 import { BadRequestError } from '../middleware/errorHandler';
+import { normalizarTexto } from './texto';
 
 // Tope por renglón: nadie vende ni recibe 10,000 piezas o kilos de golpe;
 // un número así casi siempre es un código de barras escaneado en el campo de cantidad
 export const CANTIDAD_MAXIMA = 9999;
 
-// Unidades de peso con que se vende: kilo, libra o gramo. Otros nombres guardados ("kilogramos") se leen igual.
-export type UnidadPeso = 'kg' | 'lb' | 'g';
-const SINONIMOS_PESO: Record<string, UnidadPeso> = {
+// Unidades con que se vende lo que se pesa (kilo, libra, gramo) o se mide (mililitro, centímetro cúbico).
+// Otros nombres guardados ("kilogramos", "Centímetro (cc)") se leen igual.
+export type UnidadMedida = 'kg' | 'lb' | 'g' | 'ml' | 'cc';
+const SINONIMOS: Record<string, UnidadMedida> = {
   kilo: 'kg', kilos: 'kg', kg: 'kg', kilogramo: 'kg', kilogramos: 'kg',
   libra: 'lb', libras: 'lb', lb: 'lb', lbs: 'lb',
   gramo: 'g', gramos: 'g', g: 'g', gr: 'g', grs: 'g',
+  mililitro: 'ml', mililitros: 'ml', ml: 'ml',
+  cc: 'cc', 'c.c.': 'cc', centimetro: 'cc', centimetros: 'cc', 'centimetro (cc)': 'cc', 'centimetros (cc)': 'cc',
 };
-export const unidadDePeso = (unidad: string | null | undefined): UnidadPeso | null =>
-  SINONIMOS_PESO[(unidad ?? '').trim().toLowerCase()] ?? null;
+export const unidadDeMedida = (unidad: string | null | undefined): UnidadMedida | null =>
+  SINONIMOS[normalizarTexto(unidad ?? '')] ?? null;
 
-// En gramos el tope es el mismo peso que 9999 kg
+// En gramos, mililitros y cc el tope equivale a 9999 kilos o litros
 const cantidadMaxima = (producto: { ventaGranel: boolean; unidadMedida?: string | null }): number =>
-  producto.ventaGranel && unidadDePeso(producto.unidadMedida) === 'g' ? CANTIDAD_MAXIMA * 1000 : CANTIDAD_MAXIMA;
+  producto.ventaGranel && ['g', 'ml', 'cc'].includes(unidadDeMedida(producto.unidadMedida) ?? '') ? CANTIDAD_MAXIMA * 1000 : CANTIDAD_MAXIMA;
 
 // Las cantidades se guardan con máximo 3 decimales (gramos cuando la unidad es kg)
 export const redondearCantidad = (valor: number): number => Math.round(valor * 1000) / 1000;

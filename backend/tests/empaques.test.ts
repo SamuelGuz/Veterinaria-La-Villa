@@ -57,6 +57,13 @@ describe('productos comprados por empaque', () => {
     expect(decimal.status).toBe(400);
   });
 
+  it('un líquido por cc se compra en frasco de 500', async () => {
+    const res = await crear({ nombre: 'Ivermectina 1%', ventaGranel: true, unidadMedida: 'cc', empaque: 'Frasco', unidadesPorEmpaque: 500, precioCompra: 120, precioVenta: 300 });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data).toMatchObject({ unidadMedida: 'cc', empaque: 'Frasco', unidadesPorEmpaque: 500 });
+  });
+
   it('rechaza un empaque que no está en la lista', async () => {
     const res = await crear({ empaque: 'Caneca', unidadesPorEmpaque: 10 });
     expect(res.status).toBe(400);

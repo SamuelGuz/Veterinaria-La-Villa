@@ -33,6 +33,8 @@ export function CantidadDialog({ producto, valorInicial, etiquetaPrecio = 'Preci
     : producto.empaque
       ? `¿Cuánt${producto.empaque === 'Caja' || producto.empaque === 'Bolsa' ? 'as' : 'os'} ${empaques}?`
       : '¿Cuántas unidades?';
+  // Gramos, ml y cc se escriben enteros (250 g, 20 cc): la pista no lleva decimales
+  const enteros = ['g', 'ml', 'cc'].includes(unidadCorta(producto.unidadMedida));
   const valor = leerNumero(texto);
   const error = errorDeCantidad(texto, producto.ventaGranel, producto.unidadMedida);
   const valida = texto.trim() !== '' && !error;
@@ -66,7 +68,7 @@ export function CantidadDialog({ producto, valorInicial, etiquetaPrecio = 'Preci
                   confirmar();
                 }
               }}
-              placeholder={producto.ventaGranel ? '0.000' : '1'}
+              placeholder={producto.ventaGranel ? (enteros ? '0' : '0.000') : '1'}
               className="h-20 w-full rounded-xl border-2 border-primary/40 px-4 text-right text-5xl font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary/20"
             />
             <span className="text-2xl font-semibold text-muted-foreground">{unidad}</span>

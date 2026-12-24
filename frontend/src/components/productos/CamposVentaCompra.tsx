@@ -1,7 +1,7 @@
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatCurrency, cn } from '@/lib/utils';
-import { UNIDADES_PESO, nombreUnidad, unidadCorta } from '@/components/pos/cart';
+import { UNIDADES_LIQUIDO, UNIDADES_MEDIDA, nombreUnidad, unidadCorta } from '@/components/pos/cart';
 import { CamposProducto, EMPAQUES, Empaque, conArticulo, leerPesos, resumenCostos } from '@/components/pos/empaque';
 
 interface CamposVentaCompraProps {
@@ -13,21 +13,45 @@ interface CamposVentaCompraProps {
 
 const SUELTO = '';
 
-// Nombre de lo que se vende: "unidad", "kilo", "libra", "gramo" (u otra unidad de peso ya guardada)
+// Nombre de lo que se vende: "unidad", "kilo", "libra", "gramo", "mililitro", "cc" (u otra unidad ya guardada)
 export const nombreUnidadVenta = (c: CamposProducto): string => (!c.porKilo ? 'unidad' : nombreUnidad(c.unidadPeso));
 
 // "de la caja", "del bulto"
 const delEmpaque = (empaque: Empaque): string => conArticulo(empaque).replace(/^el /, 'del ').replace(/^la /, 'de la ');
 
-// Cómo se vende (unidad o kilo) y cómo se compra (suelto o en empaque), con costo y precio
+// Opciones de "¿Cómo se vende?" en tres grupos, para que se entienda solo cuál escoger
+const GRUPOS: { titulo: string; ayuda: string; opciones: { unidad: string | null; texto: string; id: string }[] }[] = [
+  { titulo: 'Se cuenta', ayuda: 'piezas o dosis', opciones: [{ unidad: null, texto: 'Por unidad', id: 'unidad' }] },
+  {
+    titulo: 'Se pesa',
+    ayuda: 'en la báscula',
+    opciones: [
+      { unidad: 'kg', texto: 'Por kilo', id: 'kilo' },
+      { unidad: 'lb', texto: 'Por libra', id: 'libra' },
+      { unidad: 'g', texto: 'Por gramo', id: 'gramo' },
+    ],
+  },
+  {
+    titulo: 'Se mide',
+    ayuda: 'líquidos, con jeringa o medidor',
+    opciones: [
+      { unidad: 'ml', texto: 'Por mililitro (ml)', id: 'mililitro' },
+      { unidad: 'cc', texto: 'Por centímetro (cc)', id: 'cc' },
+    ],
+  },
+];
+
+// Cómo se vende (unidad, peso o medida) y cómo se compra (suelto o en empaque), con costo y precio
 export function CamposVentaCompra({ valor: c, onChange, prefijo = '' }: CamposVentaCompraProps) {
   const cambiar = (parcial: Partial<CamposProducto>) => onChange({ ...c, ...parcial });
   const unidad = nombreUnidadVenta(c);
   const { costoUnidad, ganancia, perdida } = resumenCostos(c);
   const hayCosto = leerPesos(c.costo) > 0;
   const unidadPeso = unidadCorta(c.unidadPeso);
-  // Por peso con una unidad que no es kilo, libra ni gramo (guardada antes): se muestra para no perderla
-  const otraUnidad = c.porKilo && !(UNIDADES_PESO as readonly string[]).includes(unidadPeso) ? unidadPeso : null;
+  const esLiquido = c.porKilo && (UNIDADES_LIQUIDO as readonly string[]).includes(unidadPeso);
+  // Una unidad que no está en la lista (guardada antes): se muestra para no perderla
+  const otraUnidad = c.porKilo && !UNIDADES_MEDIDA.includes(unidadPeso) ? unidadPeso : null;
+  const activa = (unidad: string | null) => (unidad === null ? !c.porKilo : c.porKilo && unidadPeso === unidad);
   const opcion = (activa: boolean) =>
     cn(
       'flex-1 rounded-md border-2 px-3 py-2 text-left text-base',
@@ -38,39 +62,35 @@ export function CamposVentaCompra({ valor: c, onChange, prefijo = '' }: CamposVe
     <div className="space-y-4 rounded-lg border p-4" data-testid={`${prefijo}campos-venta-compra`}>
       <div className="space-y-2">
         <Label>¿Cómo se vende?</Label>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup">
-          <button
-            type="button"
-            role="radio"
-            aria-checked={!c.porKilo}
-            data-testid={`${prefijo}se-vende-unidad`}
-            className={opcion(!c.porKilo)}
-            onClick={() => cambiar({ porKilo: false })}
-          >
-            Por unidad
-          </button>
-          {UNIDADES_PESO.map((u) => {
-            const activa = c.porKilo && unidadPeso === u;
-            return (
-              <button
-                key={u}
-                type="button"
-                role="radio"
-                aria-checked={activa}
-                data-testid={`${prefijo}se-vende-${nombreUnidad(u)}`}
-                className={opcion(activa)}
-                onClick={() => cambiar({ porKilo: true, unidadPeso: u })}
-              >
-                Por {nombreUnidad(u)}
-                <span className="block text-xs font-normal text-muted-foreground">Se pesa en la báscula</span>
-              </button>
-            );
-          })}
-          {otraUnidad && (
-            <button type="button" role="radio" aria-checked className={opcion(true)}>
-              Por peso ({otraUnidad})
-            </button>
-          )}
+        <div className="space-y-2" role="radiogroup" aria-label="¿Cómo se vende?">
+          {GRUPOS.map((g) => (
+            <div key={g.titulo} className="flex items-center gap-3">
+              <div className="w-28 shrink-0 leading-tight">
+                <p className="text-sm font-medium">{g.titulo}</p>
+                <p className="text-xs text-muted-foreground">{g.ayuda}</p>
+              </div>
+              <div className="grid flex-1 grid-cols-3 gap-2">
+                {g.opciones.map((o) => (
+                  <button
+                    key={o.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={activa(o.unidad)}
+                    data-testid={`${prefijo}se-vende-${o.id}`}
+                    className={opcion(activa(o.unidad))}
+                    onClick={() => cambiar(o.unidad === null ? { porKilo: false } : { porKilo: true, unidadPeso: o.unidad })}
+                  >
+                    {o.texto}
+                  </button>
+                ))}
+                {g.titulo === 'Se pesa' && otraUnidad && (
+                  <button type="button" role="radio" aria-checked className={opcion(true)}>
+                    Por {otraUnidad}
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
         </div>
       </div>
 
@@ -100,7 +120,7 @@ export function CamposVentaCompra({ valor: c, onChange, prefijo = '' }: CamposVe
                 inputMode="decimal"
                 value={c.porEmpaque}
                 onChange={(e) => cambiar({ porEmpaque: e.target.value })}
-                placeholder={c.porKilo ? '40' : '50'}
+                placeholder={esLiquido ? '500' : c.porKilo ? '40' : '50'}
                 className="h-11 w-24 text-lg"
               />
               <span className="text-base">{c.porKilo ? unidadCorta(c.unidadPeso) : 'unidades'}</span>
@@ -123,9 +143,11 @@ export function CamposVentaCompra({ valor: c, onChange, prefijo = '' }: CamposVe
           />
           {!c.empaque && (
             <p className="text-sm text-muted-foreground" data-testid={`${prefijo}pista-empaque`}>
-              {c.porKilo
-                ? '¿Lo compras en bulto? Elige «Bulto» arriba y escribe aquí lo que te costó el bulto.'
-                : '¿Lo compras en caja? Elige «Caja» arriba y escribe aquí lo que te costó la caja.'}
+              {esLiquido
+                ? '¿Lo compras en frasco? Elige «Frasco» arriba y escribe aquí lo que te costó el frasco.'
+                : c.porKilo
+                  ? '¿Lo compras en bulto? Elige «Bulto» arriba y escribe aquí lo que te costó el bulto.'
+                  : '¿Lo compras en caja? Elige «Caja» arriba y escribe aquí lo que te costó la caja.'}
             </p>
           )}
           {c.empaque && hayCosto && costoUnidad !== null && (
@@ -167,6 +189,10 @@ export function CamposVentaCompra({ valor: c, onChange, prefijo = '' }: CamposVe
         <p>
           <span className="font-medium">Concentrado:</span> se vende por kilo, se compra en bulto de 40 kg, costo del bulto $ 120.000,
           precio por kilo $ 4.000.
+        </p>
+        <p>
+          <span className="font-medium">Ivermectina:</span> se vende por centímetro (cc), se compra en frasco de 500 cc, costo del frasco $
+          60.000, precio por cc $ 300.
         </p>
       </div>
     </div>

@@ -125,6 +125,19 @@ describe('POST /api/ventas', () => {
     expect(await stockDe(semilla.id)).toBe(38000);
   });
 
+  it('vende líquidos por cc y por mililitro (12.000 ml no es una cantidad absurda)', async () => {
+    const iver = await crearProducto({ nombre: 'Ivermectina 1%', categoriaId, ventaGranel: true, unidadMedida: 'cc', precioVenta: 300, stock: 500 });
+    const melaza = await crearProducto({ nombre: 'Melaza', categoriaId, ventaGranel: true, unidadMedida: 'ml', precioVenta: 5, stock: 20000 });
+
+    const res = await vender({ items: [{ productoId: iver.id, cantidad: 20 }, { productoId: melaza.id, cantidad: 12000 }] });
+
+    expect(res.status).toBe(201);
+    expect(Number(res.body.data.total)).toBe(6000 + 60000);
+    expect(res.body.data.renglones.map((r: { unidadMedida: string }) => r.unidadMedida)).toEqual(['cc', 'ml']);
+    expect(await stockDe(iver.id)).toBe(480);
+    expect(await stockDe(melaza.id)).toBe(8000);
+  });
+
   it('12.000 kg o 12.000 libras sí son demasiado', async () => {
     const kilo = await crearProducto({ nombre: 'Croqueta Granel', categoriaId, ventaGranel: true, unidadMedida: 'kg', precioVenta: 60, stock: 50000 });
     const libra = await crearProducto({ nombre: 'Sal mineralizada', categoriaId, ventaGranel: true, unidadMedida: 'lb', precioVenta: 60, stock: 50000 });

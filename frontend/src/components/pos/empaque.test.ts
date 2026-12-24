@@ -135,6 +135,20 @@ describe('errorCamposProducto', () => {
     expect(errorCamposProducto({ ...concentrado, unidadPeso: 'g', porEmpaque: '' })).toBe('Escribe cuántos gramos trae el bulto');
   });
 
+  it('un líquido por cc se compra en frasco', () => {
+    const iver: CamposProducto = { porKilo: true, unidadPeso: 'cc', empaque: 'Frasco', porEmpaque: '500', costo: '60000', precio: '300' };
+    expect(errorCamposProducto(iver)).toBeNull();
+    expect(errorCamposProducto({ ...iver, porEmpaque: '' })).toBe('Escribe cuántos cc trae el frasco');
+    expect(aPayloadProducto(iver)).toMatchObject({ ventaGranel: true, unidadMedida: 'cc', empaque: 'Frasco', unidadesPorEmpaque: 500, precioCompra: 120 });
+    expect(textoEmpaques('Frasco', 2)).toBe('2 frascos');
+    expect(aCamposProducto({ ventaGranel: true, unidadMedida: 'cc', empaque: 'Frasco', unidadesPorEmpaque: 500, precioCompra: 120, precioVenta: 300 })).toMatchObject({
+      unidadPeso: 'cc',
+      empaque: 'Frasco',
+      porEmpaque: '500',
+      costo: '60000',
+    });
+  });
+
   it('pide el precio de venta y números válidos', () => {
     expect(errorCamposProducto({ ...avicur, precio: '' })).toContain('precio');
     expect(errorCamposProducto({ ...avicur, costo: 'abc' })).toContain('costo');

@@ -191,6 +191,31 @@ describe('por kilo, por libra o por gramo', () => {
   });
 });
 
+describe('por mililitro o por cc (líquidos)', () => {
+  it('abrevia mililitros y centímetros', () => {
+    expect(unidadCorta('mililitros')).toBe('ml');
+    expect(unidadCorta('ml')).toBe('ml');
+    expect(unidadCorta('cc')).toBe('cc');
+    expect(unidadCorta('Centímetros')).toBe('cc');
+    expect(unidadCorta('centimetro')).toBe('cc');
+  });
+
+  it('nombra la unidad y pregunta cuánto lleva', () => {
+    expect(nombreUnidad('ml')).toBe('mililitro');
+    expect(nombreUnidad('ml', true)).toBe('mililitros');
+    expect(nombreUnidad('cc')).toBe('cc');
+    expect(nombreUnidad('cc', true)).toBe('cc');
+    expect(cuantosDe('ml')).toBe('cuántos ml');
+    expect(cuantosDe('cc')).toBe('cuántos cc');
+  });
+
+  it('en ml y cc deja escribir 12.000', () => {
+    expect(errorDeCantidad('12000', true, 'ml')).toBeNull();
+    expect(errorDeCantidad('12000', true, 'cc')).toBeNull();
+    expect(errorDeCantidad('7702001234567', true, 'cc')).toMatch(/código de barras/);
+  });
+});
+
 describe('valores tecleados en los diálogos (protección contra escaneos)', () => {
   it('detecta un código de barras escrito en un campo numérico', () => {
     expect(pareceCodigoDeBarras('7501234567890')).toBe(true);

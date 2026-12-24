@@ -21,7 +21,7 @@ carpeta temporal).
 Desde `desktop/`:
 
 ```
-npm run manual          # graba los 19 capítulos (~1 hora) y arma el sitio y el PDF
+npm run manual          # graba los 20 capítulos (~1 hora) y arma el sitio y el PDF
 npm run manual:grabar   # solo grabar
 npm run manual:sitio    # solo armar el sitio y el PDF con los videos ya grabados
 npx playwright test -c manual/playwright.config.ts 11-   # grabar un solo capítulo

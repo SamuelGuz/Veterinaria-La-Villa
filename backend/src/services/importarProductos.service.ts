@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import prisma from '../config/database';
 import { EMPAQUES, FilaImportar } from '../validators';
-import { UnidadPeso, redondearCantidad, unidadDePeso } from '../utils/cantidades';
+import { UnidadMedida, redondearCantidad, unidadDeMedida } from '../utils/cantidades';
 import { normalizarTexto } from '../utils/texto';
 
 // Importa la plantilla de Excel de Productos: crea los nuevos, actualiza los que ya existen,
@@ -77,27 +77,33 @@ const leerCantidad = (c: Celda): number | null => {
 const redondear2 = (n: number): number => Math.round(n * 100) / 100;
 const mismoDinero = (a: number, b: number): boolean => Math.abs(a - b) < 0.005;
 
-// 'unidades', o la unidad de peso (kg, lb, g); null = celda vacía
-type UnidadVenta = 'unidades' | UnidadPeso;
+// 'unidades', o la unidad de peso o medida (kg, lb, g, ml, cc); null = celda vacía
+type UnidadVenta = 'unidades' | UnidadMedida;
 const leerSeVendePor = (c: Celda): UnidadVenta | null => {
   const t = normalizarTexto(texto(c));
   if (t === '') return null;
   if (['unidad', 'unidades', 'und'].includes(t)) return 'unidades';
-  const peso = unidadDePeso(t);
-  if (peso) return peso;
-  throw new Problema('En "Se vende por" escribe Unidad, Kilo, Libra o Gramo');
+  const medida = unidadDeMedida(t);
+  if (medida) return medida;
+  throw new Problema('En "Se vende por" escribe Unidad, Kilo, Libra, Gramo, Mililitro o Centímetro (cc)');
 };
 
-// Un producto por peso con una unidad que no es kilo, libra ni gramo se trata como kilo
-const unidadVentaDe = (p: ProductoApp): UnidadVenta => (p.ventaGranel ? unidadDePeso(p.unidadMedida) ?? 'kg' : 'unidades');
+// Un producto por peso con una unidad que no está en la lista se trata como kilo
+const unidadVentaDe = (p: ProductoApp): UnidadVenta => (p.ventaGranel ? unidadDeMedida(p.unidadMedida) ?? 'kg' : 'unidades');
 
-const CUANTOS: Record<UnidadPeso, string> = { kg: 'cuántos kilos', lb: 'cuántas libras', g: 'cuántos gramos' };
+const CUANTOS: Record<UnidadMedida, string> = {
+  kg: 'cuántos kilos',
+  lb: 'cuántas libras',
+  g: 'cuántos gramos',
+  ml: 'cuántos mililitros',
+  cc: 'cuántos cc',
+};
 
 const leerEmpaque = (c: Celda): string | null => {
   const t = normalizarTexto(texto(c));
   if (t === '' || t === 'suelto') return null;
   const empaque = EMPAQUES.find((e) => normalizarTexto(e) === t);
-  if (!empaque) throw new Problema('El empaque debe ser Caja, Bulto, Paquete o Bolsa (o vacío si se compra suelto)');
+  if (!empaque) throw new Problema('El empaque debe ser Caja, Bulto, Paquete, Bolsa o Frasco (o vacío si se compra suelto)');
   return empaque;
 };
 
@@ -196,7 +202,7 @@ export const importarProductos = async (
         if (!valido) {
           throw new Problema(
             porKilo
-              ? `Escribe ${CUANTOS[unidad as UnidadPeso]} trae ${conArticulo(empaque)}`
+              ? `Escribe ${CUANTOS[unidad as UnidadMedida]} trae ${conArticulo(empaque)}`
               : `Escribe cuántas unidades trae ${conArticulo(empaque)} (2 o más, sin decimales)`
           );
         }

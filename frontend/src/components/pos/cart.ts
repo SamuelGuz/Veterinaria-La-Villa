@@ -171,6 +171,11 @@ const ABREVIATURAS: Record<string, string> = {
   litros: 'L',
   mililitro: 'ml',
   mililitros: 'ml',
+  centimetro: 'cc',
+  centimetros: 'cc',
+  'centímetro': 'cc',
+  'centímetros': 'cc',
+  'c.c.': 'cc',
 };
 
 export const unidadCorta = (unidad: string | null | undefined): string => {
@@ -179,15 +184,23 @@ export const unidadCorta = (unidad: string | null | undefined): string => {
   return ABREVIATURAS[u.toLowerCase()] ?? u;
 };
 
-// Lo que se puede escoger en "¿Cómo se vende?" además de "Por unidad"
+// Lo que se puede escoger en "¿Cómo se vende?" además de "Por unidad": lo que se pesa y lo que se mide (líquidos)
 export const UNIDADES_PESO = ['kg', 'lb', 'g'] as const;
+export const UNIDADES_LIQUIDO = ['ml', 'cc'] as const;
+export const UNIDADES_MEDIDA: readonly string[] = [...UNIDADES_PESO, ...UNIDADES_LIQUIDO];
 
-const NOMBRES_PESO: Record<string, [string, string]> = { kg: ['kilo', 'kilos'], lb: ['libra', 'libras'], g: ['gramo', 'gramos'] };
+const NOMBRES_MEDIDA: Record<string, [string, string]> = {
+  kg: ['kilo', 'kilos'],
+  lb: ['libra', 'libras'],
+  g: ['gramo', 'gramos'],
+  ml: ['mililitro', 'mililitros'],
+  cc: ['cc', 'cc'],
+};
 
-// "kilo", "libras", "gramo"; otra unidad guardada sale abreviada
+// "kilo", "libras", "gramo", "mililitro", "cc"; otra unidad guardada sale abreviada
 export const nombreUnidad = (unidad: string | null | undefined, plural = false): string => {
   const corta = unidadCorta(unidad);
-  return NOMBRES_PESO[corta]?.[plural ? 1 : 0] ?? corta;
+  return NOMBRES_MEDIDA[corta]?.[plural ? 1 : 0] ?? corta;
 };
 
 // "cuántos kg", "cuántas libras", "cuántos gramos"
@@ -216,8 +229,8 @@ export function errorDeCantidad(texto: string, granel: boolean, unidad?: string 
   }
   const valor = leerNumero(texto);
   if (!Number.isFinite(valor) || valor <= 0) return 'Escribe una cantidad mayor a 0';
-  // En gramos el tope es el mismo peso que 9999 kg
-  const maxima = granel && unidadCorta(unidad) === 'g' ? CANTIDAD_MAXIMA * 1000 : CANTIDAD_MAXIMA;
+  // En gramos, mililitros y cc el tope equivale a 9999 kilos o litros
+  const maxima = granel && ['g', 'ml', 'cc'].includes(unidadCorta(unidad)) ? CANTIDAD_MAXIMA * 1000 : CANTIDAD_MAXIMA;
   if (valor > maxima) return `La cantidad es demasiado grande (máximo ${maxima})`;
   if (!granel && !Number.isInteger(valor)) return 'Este producto se vende por unidad (sin decimales)';
   return null;
